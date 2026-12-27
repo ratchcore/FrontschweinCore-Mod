@@ -9,7 +9,7 @@ eigenem Launcher auf Deutsch und Englisch.
 launcher in English and German. Install the game, run `FrontschweinCore-Setup.exe`, pick your version and folder, then
 press **PLAY** in FC Launcher. Your installed game is not changed: the setup makes its own copy.
 
-## [⬇ FrontschweinCore-Setup.exe herunterladen](https://github.com/ViceCraftStudios/FrontschweinCore-Mod/releases/latest/download/FrontschweinCore-Setup.exe)
+## [⬇ FrontschweinCore-Setup.exe herunterladen](https://github.com/ratchcore/FrontschweinCore-Mod/releases/latest/download/FrontschweinCore-Setup.exe)
 
 ## Installieren
 

@@ -4,6 +4,7 @@ extern int english;                                             // FC_LANG=en: t
 #define TR(de, en) (english ? (en) : (de))
 BOOL same(const BYTE *a, const BYTE *b, int n);
 BOOL CALLBACK find_game(HWND h, LPARAM param);                  // EnumWindows: stores the game's window in *(HWND *)param
+BYTE *renderer(void);                                           // _d3d.dll once HogsFix is done with it, else NULL
 void start_hud(HMODULE self, const char *launcher_version);     // FPS display
 void start_inventory(HMODULE self);                             // weapon menu
 BOOL inventory_shown(void);

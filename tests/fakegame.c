@@ -241,7 +241,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     display[5] = (DWORD)modes; display[6] = 4; P(0x51C1F4) = (DWORD)display; P(0x520668) = (DWORD)set;
     memcpy((void *)0x4812A9, code, 6);
     menu_setup(); battle_setup(); pause_setup(); gauges_setup();
-    if (strstr(cmd, "-map")) map_setup();
+    if (strstr(cmd, "-map") && !strstr(cmd, "-late")) map_setup();
     HMODULE h = LoadLibraryA("FrontschweinCore.asi");
     BYTE *site = (BYTE *)0x4812A9;
     // a patched call is executed; the missing dialog template makes the original dialog return -1
@@ -259,6 +259,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         SetWindowPos(w, NULL, 0, 0, 1280, 720, SWP_NOZORDER);
         for (DWORD t = GetTickCount(), end = t + 60000; GetTickCount() < end && !(GetFileAttributesA("stop.txt") != INVALID_FILE_ATTRIBUTES); ) {
             while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { if (msg.message == WM_SETCURSOR) continue; DispatchMessageA(&msg); }
+            // like the game: the renderer comes after the window
+            if (!map_dll && strstr(cmd, "-late") && GetTickCount() - t > 3000) map_setup();
             SetCursor(NULL); battle_tick(); ((void (*)(void))0x44E56A)(); map_tick();
             if (game_obj[0x510 / 4] == 8) ((void (*)(void))0x45BED0)();
             Sleep(40);

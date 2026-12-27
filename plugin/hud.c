@@ -30,8 +30,19 @@ static __attribute__((used)) void __cdecl frame(void) {
 static __attribute__((naked)) void count_frame(void) {
     __asm__("pushal\n\tpushfl\n\tsubl $124, %esp\n\tfnsave (%esp)\n\tcall _frame\n\tfrstor (%esp)\n\taddl $124, %esp\n\tpopfl\n\tpopal\n\tjmp *_next_copy");
 }
+// The game loads _d3d.dll late, and HogsFix changes it right then, switching the protection of its pages as it goes.
+// Changing it at the same moment loses the new map or crashes HogsFix, so wait: until it is there, has been there for a
+// second, and HogsFix's jump at CopyToScreen is in place (after five seconds also without, if its display fixes are off).
+BYTE *renderer(void) {
+    static volatile DWORD seen;
+    BYTE *d = (BYTE *)GetModuleHandleA("_d3d.dll");
+    if (!d) { seen = 0; return NULL; }
+    if (!seen) seen = GetTickCount() | 1;
+    DWORD age = GetTickCount() - seen;
+    return age >= 1000 && (d[COPY_TO_SCREEN] == 0xE9 || age >= 5000) ? d : NULL;
+}
 static BOOL count_frames(void) {
-    BYTE *site = (BYTE *)GetModuleHandleA("_d3d.dll"); DWORD old;
+    BYTE *site = renderer(); DWORD old;
     if (!site) return FALSE;
     site += COPY_TO_SCREEN;
     if (site[0] != 0xE9) return FALSE;

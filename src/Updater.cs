@@ -37,7 +37,7 @@ namespace FCLauncher
     /// </summary>
     public static class Updater
     {
-        public const string Repo = "ViceCraftStudios/FrontschweinCore-Mod";
+        public const string Repo = "ratchcore/FrontschweinCore-Mod";
         public const string Asset = "FrontschweinCore-Setup.exe";
         static readonly string Api = "https://api.github.com/repos/" + Repo + "/releases/latest";
         static readonly string Downloads = "https://github.com/" + Repo + "/releases/download/";

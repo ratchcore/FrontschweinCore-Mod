@@ -99,7 +99,6 @@ static void __cdecl map_drawn(DWORD place) {
 static BOOL replace_call(void) {
     static const BYTE start[] = { 0xB8, 0x68, 0x26, 0x00, 0x00, 0xE8 };
     BYTE *site; DWORD old;
-    if (!(d3d = (BYTE *)GetModuleHandleA("_d3d.dll"))) return FALSE;
     site = d3d + DRAW_CALL;
     // the target may have been redirected by another fix: then that is what runs when the new map is off
     if (site[0] != 0xE8 || !same(d3d + DRAW_MAP, start, sizeof start)) return FALSE;
@@ -259,8 +258,8 @@ static DWORD WINAPI map_thread(LPVOID self) {
         if (!box) {
             owner = NULL; EnumWindows(find_game, (LPARAM)&owner);
             if (!owner) continue;
-            // the renderer is loaded by the time the game has its window
-            if (!hooked) { if (!replace_call()) { note("Karte: unerwarteter Code, das Original bleibt"); return 0; } hooked = TRUE; }
+            // the game can have its window before the renderer is there and ready
+            if (!hooked) { if (!(d3d = renderer())) continue; if (!replace_call()) { note("Karte: unerwarteter Code, das Original bleibt"); return 0; } hooked = TRUE; }
             box = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, "FCMap", "", WS_POPUP, 0, 0, 10, 10, owner, NULL, self, NULL);
             if (!box) { note("Karte: Fenster konnte nicht erstellt werden, das Original bleibt"); return 0; }
             valid = FALSE;

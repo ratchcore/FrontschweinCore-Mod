@@ -204,7 +204,7 @@ static void install(HMODULE self) {
     while (n && log_path[n - 1] != '\\') n--;
     lstrcpyA(log_path + n, "FrontschweinCore.log");
     // The launcher moves the old log away. HogsFix restarts the game once, so two starts in one log are normal.
-    note("---- FrontschweinCore 1.0.0 ----");
+    note("---- FrontschweinCore 1.0.1 ----");
     char lang[4];       // not v: it still holds FC_START
     english = GetEnvironmentVariableA("FC_LANG", lang, sizeof lang) == 2 && lang[0] == 'e' && lang[1] == 'n';
     AddVectoredExceptionHandler(1, first_look);
