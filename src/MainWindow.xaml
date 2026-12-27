@@ -1,0 +1,265 @@
+<Window x:Class="FCLauncher.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:FCLauncher"
+        Title="FC Launcher" Width="1208" Height="780" MinWidth="1060" MinHeight="680" Icon="assets/app.ico"
+        WindowStyle="None" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontFamily="{StaticResource Body}" FontSize="15"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="32" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"/></WindowChrome.WindowChrome>
+  <Grid x:Name="Root" Background="{StaticResource Bg}">
+    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+    <Border Grid.ColumnSpan="2" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+        <StackPanel.Resources>
+          <Style TargetType="Button">
+            <Setter Property="Width" Value="42"/><Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+              <Border x:Name="b" Background="Transparent"><Path Data="{TemplateBinding Tag}" Stroke="{StaticResource Text}" StrokeThickness="1.2" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+              <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#6A2450"/></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+          </Style>
+          <Geometry x:Key="GMin">M0,5 L10,5</Geometry><Geometry x:Key="GMax">M0,0 L10,0 L10,10 L0,10 Z</Geometry><Geometry x:Key="GClose">M0,0 L10,10 M10,0 L0,10</Geometry>
+        </StackPanel.Resources>
+        <Button Tag="{StaticResource GMin}" Click="Minimize_Click" ToolTip="{l:T 'Minimieren', 'Minimize'}" AutomationProperties.Name="{l:T 'Minimieren', 'Minimize'}"/>
+        <Button Tag="{StaticResource GMax}" Click="Maximize_Click" ToolTip="{l:T 'Maximieren', 'Maximize'}" AutomationProperties.Name="{l:T 'Maximieren', 'Maximize'}"/>
+        <Button Tag="{StaticResource GClose}" Click="Close_Click" ToolTip="{l:T 'Schließen', 'Close'}" AutomationProperties.Name="{l:T 'Schließen', 'Close'}"/>
+      </StackPanel>
+    </Border>
+
+    <Border Grid.Row="1" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,20,0,0">
+          <Image Source="assets/logo.png" Width="44" Height="44"/>
+          <TextBlock Text="FC LAUNCHER" FontFamily="{StaticResource Head}" FontSize="20" Foreground="{StaticResource Pink}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Line}" Margin="20,18"/>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Margin="20,0" Padding="0,14,0,18">
+          <DockPanel>
+            <Border Background="{StaticResource Field}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="8,2"><TextBlock x:Name="VersionTag" FontSize="13"/></Border>
+            <TextBlock x:Name="SideStatus" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13"/>
+          </DockPanel>
+        </Border>
+        <StackPanel>
+          <RadioButton x:Name="NavStart" Style="{StaticResource Nav}" Content="Start" Checked="Nav_Checked" Tag="M0,10 L10,0 L20,10 L17,10 L17,19 L12,19 L12,13 L8,13 L8,19 L3,19 L3,10 Z"/>
+          <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Content="{l:T 'Einstellungen', 'Settings'}" Checked="Nav_Checked" Tag="M8,0 L12,0 L12.6,2.8 L14.6,3.7 L17,2.1 L19.9,5 L18.3,7.4 L19.2,9.4 L20,10 L20,12 L17.6,12.8 L16.6,14.8 L17.9,17 L15,19.9 L12.8,18.6 L12,20 L8,20 L7.2,17.6 L5.2,16.6 L3,17.9 L0.1,15 L1.4,12.8 L0,12 L0,8 L2.4,7.2 L3.4,5.2 L2.1,3 L5,0.1 L7.2,1.4 Z M10,6.5 A3.5,3.5 0 1 0 10.01,6.5 Z"/>
+          <RadioButton x:Name="NavMods" Style="{StaticResource Nav}" Content="Mods" Checked="Nav_Checked" Tag="M0,2 L7,2 L9,4.5 L20,4.5 L20,18 L0,18 Z"/>
+          <RadioButton x:Name="NavUpdates" Style="{StaticResource Nav}" Content="Updates" Checked="Nav_Checked" Tag="M8,0 L12,0 L12,9 L17,9 L10,16 L3,9 L8,9 Z M0,18 L20,18 L20,20 L0,20 Z"/>
+          <RadioButton x:Name="NavInfo" Style="{StaticResource Nav}" Content="Info" Checked="Nav_Checked" Tag="M10,0 A10,10 0 1 0 10.01,0 Z M8.6,8.5 L11.4,8.5 L11.4,15.5 L8.6,15.5 Z M8.6,4.5 L11.4,4.5 L11.4,7 L8.6,7 Z"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="1" Grid.Column="1">
+      <Grid.Background><LinearGradientBrush StartPoint="0,1" EndPoint="1,0"><GradientStop Color="#1E1420" Offset="0.45"/><GradientStop Color="#5A2645" Offset="1"/></LinearGradientBrush></Grid.Background>
+
+      <!-- Start -->
+      <Grid x:Name="PageStart" Margin="26,20,26,22">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <!-- Das Banner trägt den Namen selbst und wird immer ganz gezeigt -->
+        <Image Source="assets/banner.png" Stretch="Uniform" MinHeight="150" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="FrontschweinCore Launcher"/>
+        <Grid Grid.Row="1" Margin="0,18,0,0">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource CardBox}" BorderBrush="{StaticResource Hot}" BorderThickness="0,4,0,0">
+            <StackPanel>
+              <TextBlock Text="{l:T 'NEUIGKEITEN', 'NEWS'}" Style="{StaticResource H2}"/>
+              <TextBlock Text="Version 1.0" FontWeight="SemiBold" Margin="0,8,0,4"/>
+              <TextBlock Text="{l:T '•  Neues HUD: Waffe, Kraftleiste, Timer und Karte', '•  New HUD: weapon, power bar, timer and map'}" Margin="0,2"/>
+              <TextBlock Text="{l:T '•  Neues Inventar und Pausenmenü', '•  New inventory and pause menu'}" Margin="0,2"/>
+              <TextBlock Text="{l:T '•  Tastatur und Maus: WASD, Maus-Kamera, Waffen per Klick', '•  Keyboard and mouse: WASD, mouse camera, weapons by click'}" Margin="0,2"/>
+              <TextBlock Text="{l:T '•  WQHD und FPS-Anzeige', '•  WQHD and FPS counter'}" Margin="0,2"/>
+            </StackPanel>
+          </Border>
+          <StackPanel Grid.Column="2">
+            <Border Style="{StaticResource CardBox}" Padding="16,11">
+              <StackPanel>
+                <TextBlock Text="{l:T 'SCHNELLEINSTELLUNGEN', 'QUICK SETTINGS'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,8"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="8"/><RowDefinition/></Grid.RowDefinitions>
+                  <ComboBox x:Name="QuickRes" SelectionChanged="Resolution_Changed" MaxDropDownHeight="260" AutomationProperties.Name="{l:T 'Auflösung', 'Resolution'}"/>
+                  <ComboBox x:Name="QuickDetail" Grid.Column="2" SelectionChanged="Detail_Changed" AutomationProperties.Name="{l:T 'Detailstufe', 'Detail level'}"/>
+                  <ComboBox x:Name="QuickMode" Grid.Row="2" SelectionChanged="Mode_Changed" AutomationProperties.Name="{l:T 'Anzeige', 'Display'}"/>
+                  <ComboBox x:Name="QuickFps" Grid.Row="2" Grid.Column="2" SelectionChanged="Fps_Changed" AutomationProperties.Name="{l:T 'Bildrate im Kampf', 'Frame rate in battle'}"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Button x:Name="PlayButton" Style="{StaticResource Play}" Margin="0,14,0,8" Click="Play_Click">
+              <StackPanel Orientation="Horizontal">
+                <Path x:Name="PlayIcon" Data="M0,0 L16,10 L0,20 Z" Fill="White" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <TextBlock x:Name="PlayText"/>
+              </StackPanel>
+            </Button>
+            <TextBlock x:Name="StartStatus" Style="{StaticResource Dim}" TextAlignment="Center" HorizontalAlignment="Center" MinHeight="36"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+              <Button x:Name="FolderButton" Style="{StaticResource Small}" Content="{l:T 'Spielordner öffnen', 'Open game folder'}" Click="OpenFolder_Click"/>
+              <Button x:Name="KillButton" Style="{StaticResource Small}" Content="{l:T 'Hängendes Spiel beenden', 'Close frozen game'}" Margin="10,0,0,0" Click="Kill_Click"/>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Grid>
+
+      <!-- Einstellungen -->
+      <ScrollViewer x:Name="PageSettings" VerticalScrollBarVisibility="Auto" Padding="26,20">
+        <StackPanel>
+          <TextBlock Text="{l:T 'EINSTELLUNGEN', 'SETTINGS'}" Style="{StaticResource H1}"/>
+          <TextBlock x:Name="SettingsNote" Style="{StaticResource Dim}" Margin="0,0,0,14"/>
+          <Border Style="{StaticResource CardBox}">
+            <StackPanel>
+              <TextBlock Text="{l:T 'SPIELORDNER', 'GAME FOLDER'}" Style="{StaticResource H2}"/>
+              <TextBlock x:Name="FolderText" Margin="0,8"/>
+              <TextBlock Text="{l:T 'Welche Version von Hogs of War hast du? Der Launcher legt eine eigene Kopie mit der Mod an, dein Original bleibt unverändert.', 'Which version of Hogs of War do you have? The launcher makes its own copy with the mod, your original stays unchanged.'}" TextWrapping="Wrap" Style="{StaticResource Dim}" Margin="0,8,0,8"/>
+              <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="SourceGog" GroupName="Source" Content="{l:T 'GOG-Version', 'GOG version'}" Foreground="{StaticResource Text}" Checked="Source_Checked"/>
+                <RadioButton x:Name="SourceSteam" GroupName="Source" Content="{l:T 'Steam-Version', 'Steam version'}" Foreground="{StaticResource Text}" Checked="Source_Checked" Margin="22,0,0,0"/>
+              </StackPanel>
+              <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Content="{l:T 'Durchsuchen', 'Browse'}" Margin="10,0,0,0" Click="BrowseSource_Click"/>
+                <TextBox x:Name="SourcePath" Background="{StaticResource Field}" Foreground="{StaticResource Text}" BorderBrush="{StaticResource Line}" Padding="8,5" VerticalContentAlignment="Center" AutomationProperties.Name="{l:T 'Pfad zum Spiel', 'Path to the game'}"/>
+              </DockPanel>
+              <TextBlock x:Name="SourceStatus" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="UseSourceButton" Style="{StaticResource Small}" Content="{l:T 'Einrichten', 'Set up'}" Click="UseSource_Click"/>
+                <Button Style="{StaticResource Small}" Content="{l:T 'Ordner wählen', 'Choose folder'}" Margin="10,0,0,0" Click="ChooseFolder_Click"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardBox}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Text="SPRACHE / LANGUAGE" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+              <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="LanguageGerman" GroupName="Language" Content="Deutsch" Foreground="{StaticResource Text}" Click="Language_Click"/>
+                <RadioButton x:Name="LanguageEnglish" GroupName="Language" Content="English" Foreground="{StaticResource Text}" Margin="22,0,0,0" Click="Language_Click"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border x:Name="GameSettings" Style="{StaticResource CardBox}" Margin="0,14,0,0">
+            <StackPanel>
+              <TextBlock Text="{l:T 'BILD UND TON', 'PICTURE AND SOUND'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="250"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="42"/><RowDefinition Height="42"/><RowDefinition Height="42"/><RowDefinition Height="42"/></Grid.RowDefinitions>
+                <TextBlock Text="{l:T 'Auflösung', 'Resolution'}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ResBox" Grid.Column="1" SelectionChanged="Resolution_Changed" MaxDropDownHeight="300" AutomationProperties.Name="{l:T 'Auflösung', 'Resolution'}"/>
+                <TextBlock x:Name="ResNote" Grid.Column="2" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                <TextBlock Grid.Row="1" Text="{l:T 'Detailstufe', 'Detail level'}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="DetailBox" Grid.Row="1" Grid.Column="1" SelectionChanged="Detail_Changed" AutomationProperties.Name="{l:T 'Detailstufe', 'Detail level'}"/>
+                <TextBlock Grid.Row="2" Text="{l:T 'Anzeige', 'Display'}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="ModeBox" Grid.Row="2" Grid.Column="1" SelectionChanged="Mode_Changed" AutomationProperties.Name="{l:T 'Anzeige', 'Display'}"/>
+                <TextBlock Grid.Row="3" Text="{l:T 'Bildrate im Kampf', 'Frame rate in battle'}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FpsBox" Grid.Row="3" Grid.Column="1" SelectionChanged="Fps_Changed" AutomationProperties.Name="{l:T 'Bildrate im Kampf', 'Frame rate in battle'}"/>
+                <TextBlock Grid.Row="3" Grid.Column="2" Text="{l:T '60 und 144 FPS sind getestet.', '60 and 144 FPS are tested.'}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                <TextBlock Grid.Row="4" Text="{l:T 'Musiklautstärke', 'Music volume'}" VerticalAlignment="Center"/>
+                <Slider x:Name="VolumeSlider" Grid.Row="4" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="10" VerticalAlignment="Center" ValueChanged="Volume_Changed" AutomationProperties.Name="{l:T 'Musiklautstärke', 'Music volume'}"/>
+                <TextBlock x:Name="VolumeText" Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" Margin="14,0,0,0"/>
+              </Grid>
+              <CheckBox x:Name="WideBox" Content="{l:T 'Breiteres Sichtfeld im Breitbild', 'Wider field of view in widescreen'}" Click="Toggle_Click" Tag="Widescreen/Enable"/>
+              <CheckBox x:Name="PadBox" Content="{l:T 'Xbox-Controller unterstützen', 'Xbox controller support'}" Click="Toggle_Click" Tag="Gamepad/Enable"/>
+              <CheckBox x:Name="LogBox" Content="{l:T 'Protokoll für die Fehlersuche schreiben (HogsFix.log)', 'Write a log for troubleshooting (HogsFix.log)'}" Click="Toggle_Click" Tag="General/Log"/>
+              <Button Style="{StaticResource Small}" Content="{l:T 'Protokolle öffnen', 'Open logs'}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OpenLogs_Click"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Mods -->
+      <ScrollViewer x:Name="PageMods" VerticalScrollBarVisibility="Auto" Padding="26,20">
+        <StackPanel>
+          <TextBlock Text="MODS" Style="{StaticResource H1}"/>
+          <TextBlock Text="{l:T 'Steuerung, modernes HUD und was gerade im Spielordner liegt.', 'Controls, modern HUD and what is in the game folder right now.'}" Style="{StaticResource Dim}" Margin="0,0,0,14"/>
+          <Border x:Name="ControlSettings" Style="{StaticResource CardBox}" Margin="0,0,0,14">
+            <StackPanel>
+              <TextBlock Text="{l:T 'STEUERUNG', 'CONTROLS'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+              <CheckBox x:Name="ControlsBox" Content="{l:T 'Neue Steuerung mit Tastatur und Maus', 'New keyboard and mouse controls'}" Click="Controls_Click"/>
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="250"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <TextBlock Text="{l:T 'Maus-Empfindlichkeit', 'Mouse sensitivity'}" VerticalAlignment="Center"/>
+                <Slider x:Name="MouseSlider" Grid.Column="1" Minimum="20" Maximum="300" TickFrequency="10" IsSnapToTickEnabled="True" SmallChange="10" LargeChange="50" VerticalAlignment="Center" ValueChanged="Mouse_Changed" AutomationProperties.Name="{l:T 'Maus-Empfindlichkeit', 'Mouse sensitivity'}"/>
+                <TextBlock x:Name="MouseText" Grid.Column="2" VerticalAlignment="Center" Margin="14,0,0,0"/>
+              </Grid>
+              <TextBlock Style="{StaticResource Dim}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{l:T 'WASD: laufen und drehen  •  Leertaste: springen  •  Tab: Inventar  •  Maus: Schwein drehen und zielen  •  Links: schießen, halten für mehr Kraft  •  Rechts halten: umsehen, mit Waffe genau zielen', 'WASD: walk and turn  •  Space: jump  •  Tab: inventory  •  Mouse: turn the pig and aim  •  Left: shoot, hold for more power  •  Hold right: look around, aim precisely with a weapon'}"/>
+              <TextBlock Text="{l:T 'Waffen anklicken geht mit dem neuen Inventar. Wirkt beim nächsten Spielstart.', 'Clicking weapons needs the new inventory. Applies from the next start.'}" Style="{StaticResource Dim}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border x:Name="HudSettings" Style="{StaticResource CardBox}" Margin="0,0,0,14">
+            <StackPanel>
+              <TextBlock Text="{l:T 'MODERNES HUD', 'MODERN HUD'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+              <CheckBox x:Name="InventoryBox" Content="{l:T 'Neues Inventar im Kampf', 'New inventory in battle'}" Click="Inventory_Click"/>
+              <CheckBox x:Name="PauseBox" Content="{l:T 'Neues Pausenmenü (Esc)', 'New pause menu (Esc)'}" Click="Pause_Click"/>
+              <CheckBox x:Name="WeaponBox" Content="{l:T 'Neue Waffenanzeige mit Zielwinkel (oben rechts)', 'New weapon display with aim angle (top right)'}" Click="Weapon_Click"/>
+              <CheckBox x:Name="PowerBox" Content="{l:T 'Neue Kraftleiste (unten Mitte)', 'New power bar (bottom centre)'}" Click="Power_Click"/>
+              <CheckBox x:Name="ClockBox" Content="{l:T 'Neue Zeitanzeige (unten rechts)', 'New turn timer (bottom right)'}" Click="Clock_Click"/>
+              <CheckBox x:Name="FpsShowBox" Content="{l:T 'FPS-Anzeige oben links', 'FPS counter top left'}" Click="FpsShow_Click"/>
+              <CheckBox x:Name="MapBox" Content="{l:T 'Neue Karte (unten links)', 'New map (bottom left)'}" Click="Map_Click"/>
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="250"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <TextBlock Text="{l:T 'Größe im Spiel', 'Size in the game'}" VerticalAlignment="Center"/>
+                <Slider x:Name="ScaleSlider" Grid.Column="1" Minimum="50" Maximum="150" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="25" VerticalAlignment="Center" ValueChanged="Scale_Changed" AutomationProperties.Name="{l:T 'Größe im Spiel', 'Size in the game'}"/>
+                <TextBlock x:Name="ScaleText" Grid.Column="2" VerticalAlignment="Center" Margin="14,0,0,0"/>
+              </Grid>
+              <TextBlock Text="{l:T 'Nur in WQHD und im Fenster. Im Kampf änderst du Größen auch über Esc, rechts neben dem Pausenmenü.', 'Only in WQHD and in a window. In battle you can also change sizes with Esc, to the right of the pause menu.'}" TextWrapping="Wrap" Style="{StaticResource Dim}" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardBox}">
+            <StackPanel>
+              <TextBlock Text="{l:T 'PRÜFUNG', 'CHECK'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+              <ItemsControl x:Name="CheckList"><ItemsControl.ItemTemplate><DataTemplate>
+                <Grid Margin="0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="300"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <TextBlock x:Name="m" Text="{Binding Mark}" FontWeight="SemiBold" Foreground="{StaticResource Olive}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Name}"/><TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource Dim}"/></Grid>
+                <DataTemplate.Triggers><DataTrigger Binding="{Binding Ok}" Value="False"><Setter TargetName="m" Property="Foreground" Value="{StaticResource Warn}"/></DataTrigger></DataTemplate.Triggers>
+              </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Style="{StaticResource Small}" Content="{l:T 'Erneut prüfen', 'Check again'}" Click="Recheck_Click"/>
+                <Button Style="{StaticResource Small}" Content="{l:T 'Spielordner öffnen', 'Open game folder'}" Margin="10,0,0,0" Click="OpenFolder_Click"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardBox}" Margin="0,14,0,0">
+            <StackPanel><TextBlock Text="{l:T 'GEFUNDENE PLUGINS', 'PLUGINS FOUND'}" Style="{StaticResource H2}"/><TextBlock x:Name="PluginText" Margin="0,8,0,0"/></StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Updates -->
+      <StackPanel x:Name="PageUpdates" Margin="26,20">
+        <TextBlock Text="UPDATES" Style="{StaticResource H1}"/>
+        <Border Style="{StaticResource CardBox}" Margin="0,14,0,0">
+          <StackPanel>
+            <TextBlock x:Name="UpdateVersion" Style="{StaticResource H2}"/>
+            <TextBlock x:Name="UpdateText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <ScrollViewer x:Name="UpdateNotesBox" MaxHeight="220" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+              <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" Style="{StaticResource Dim}"/>
+            </ScrollViewer>
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+              <Button x:Name="UpdateCheckButton" Style="{StaticResource Small}" Content="{l:T 'Nach Updates suchen', 'Check for updates'}" Click="UpdateCheck_Click"/>
+              <Button x:Name="UpdateInstallButton" Style="{StaticResource Small}" Content="{l:T 'Jetzt aktualisieren', 'Update now'}" Margin="10,0,0,0" Click="UpdateInstall_Click" Visibility="Collapsed"/>
+            </StackPanel>
+            <CheckBox x:Name="UpdateAutoBox" Content="{l:T 'Beim Start automatisch nach Updates suchen', 'Check for updates automatically at start'}" Margin="0,14,0,0" Click="UpdateAuto_Click"/>
+            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Style="{StaticResource Dim}" Text="{l:T 'Dabei wird nur GitHub gefragt. Es werden keine Daten über dich oder deinen PC verschickt.', 'Only GitHub is asked. No data about you or your PC is sent.'}"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Info -->
+      <StackPanel x:Name="PageInfo" Margin="26,20">
+        <TextBlock Text="INFO" Style="{StaticResource H1}"/>
+        <Border Style="{StaticResource CardBox}" Margin="0,14,0,0">
+          <StackPanel>
+            <TextBlock Text="FRONTSCHWEINCORE" Style="{StaticResource H2}"/>
+            <TextBlock Margin="0,8,0,0" Text="{l:T 'Ein inoffizielles Fanprojekt. Es enthält keine Spieldateien, du brauchst deine eigene Version von Hogs of War. Die Rechte am Spiel liegen bei den jeweiligen Inhabern.', 'An unofficial fan project. It contains no game files, you need your own copy of Hogs of War. The rights to the game belong to their owners.'}"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardBox}" Margin="0,14,0,0">
+          <StackPanel>
+            <TextBlock Text="{l:T 'VERWENDETE PROJEKTE', 'PROJECTS USED'}" Style="{StaticResource H2}"/>
+            <TextBlock Margin="0,8,0,2" Text="{l:T 'HogsFix von Torisutan (MIT-Lizenz)', 'HogsFix by Torisutan (MIT licence)'}"/>
+            <TextBlock Margin="0,2" Text="{l:T 'Ultimate ASI Loader von ThirteenAG (MIT-Lizenz)', 'Ultimate ASI Loader by ThirteenAG (MIT licence)'}"/>
+            <TextBlock Margin="0,2" Text="{l:T 'dgVoodoo2 von Dege (für WQHD)', 'dgVoodoo2 by Dege (for WQHD)'}"/>
+            <TextBlock Margin="0,2" Text="{l:T 'Schriften Russo One, Barlow und Chakra Petch (SIL Open Font License)', 'Fonts Russo One, Barlow and Chakra Petch (SIL Open Font License)'}"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

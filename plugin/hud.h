@@ -1,0 +1,27 @@
+#include <windows.h>
+void note(const char *text);                                    // line in FrontschweinCore.log
+extern int english;                                             // FC_LANG=en: the plugin's own texts and pictures
+#define TR(de, en) (english ? (en) : (de))
+BOOL same(const BYTE *a, const BYTE *b, int n);
+BOOL CALLBACK find_game(HWND h, LPARAM param);                  // EnumWindows: stores the game's window in *(HWND *)param
+void start_hud(HMODULE self, const char *launcher_version);     // FPS display
+void start_inventory(HMODULE self);                             // weapon menu
+BOOL inventory_shown(void);
+int inventory_cell(POINT p);                                    // 0 to 15 at this point of the screen, or -1
+BOOL inventory_middle(POINT *p);                                // of the chosen cell
+void start_pause(HMODULE self);                                 // pause menu
+void fix_texts(void);
+BOOL pause_shown(void);
+enum { PAUSE_GO_ON, PAUSE_VOLUME, PAUSE_EFFECTS, PAUSE_SPEECH, PAUSE_QUIT, PAUSE_NO, PAUSE_YES };
+int pause_hit(POINT p, int *percent);                           // one of these at this point of the screen, or -1; percent: on a volume
+void start_gauges(HMODULE self, int which);                      // sum of 1 weapon and aim, 2 power, 4 time
+void start_controls(HMODULE self, int percent);                 // keyboard and mouse
+int hud_scale(void);                                            // 50 to 150
+// settings.c: sizes in percent, then what is shown (0 or 1)
+enum { SIZE_HUD, SIZE_MAP, SIZE_FPS, SHOW_HUD, SHOW_MAP, SHOW_FPS, SETTINGS_COUNT };
+void load_settings(HMODULE self);
+int setting(int which);
+void change_setting(int which, int to);                         // and saves it
+void start_map(HMODULE self);                                   // the map of the battle
+
+BOOL controls_on(void);

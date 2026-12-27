@@ -1,0 +1,28 @@
+using System;
+using System.IO;
+using System.Windows;
+
+namespace FCLauncher
+{
+    public partial class App : Application
+    {
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            DispatcherUnhandledException += (s, a) =>
+            {
+                Log.Write("FEHLER im Launcher: " + a.Exception);
+                MessageBox.Show(Lang.T("Im Launcher ist ein Fehler aufgetreten:", "The launcher ran into an error:") + "\n\n" + a.Exception.Message, "FC Launcher",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                a.Handled = true;
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, a) => Log.Write("ABSTURZ des Launchers: " + a.ExceptionObject);
+            Lang.English = Lang.IsEnglish(Lang.File, System.Globalization.CultureInfo.CurrentUICulture);
+            var w = new MainWindow();
+            MainWindow = w;
+            // Developer switch: render every page into PNG files and quit
+            if (e.Args.Length >= 2 && e.Args[0] == "--shot") { w.RenderPages(Path.GetFullPath(e.Args[1])); return; }
+            w.Show();
+        }
+    }
+}

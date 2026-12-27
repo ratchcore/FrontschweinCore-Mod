@@ -1,0 +1,4 @@
+dgVoodoo2 (c) Dege, https://github.com/dege-diosg/dgVoodoo2
+DDraw.dll und D3DImm.dll werden unverändert mitgeliefert. Laut den Nutzungsbedingungen
+(https://dege.freeweb.hu/dgVoodoo2/ReadmeGeneral/, "Redistribution rights"):
+"You can freely ship your game or game mod with unmodified individual dgVoodoo components (files) included."

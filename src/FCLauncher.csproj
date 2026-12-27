@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <LangVersion>10</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>FCLauncher</AssemblyName>
+    <RootNamespace>FCLauncher</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>FrontschweinCore Launcher</Product>
+    <Company>FrontschweinCore (inoffizielles Fanprojekt)</Company>
+    <ApplicationIcon>assets/app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Runtime.Serialization" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Resource Include="assets/**/*.ttf;assets/*.png;assets/app.ico" />
+    <EmbeddedResource Include="assets/FrontschweinCore.asi" LogicalName="FrontschweinCore.asi" />
+  </ItemGroup>
+</Project>

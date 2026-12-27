@@ -1,0 +1,427 @@
+// Keyboard and mouse as in newer games, started by FC_MOUSE=<speed of the mouse in percent>.
+//
+// W A S D, space and tab are turned into the keys that are set in the game's options, inside the picture of the keyboard
+// the game asks for once per tick. So the settings, HogsFix' gamepad and network games keep working. The game does not know
+// a mouse: a thread of its own collects its movement, and the same place in the game's tick turns the pig with it.
+//
+// HogsFix redirects the call of READ_KEYS and compares the bytes there first, so only the function itself is changed.
+#include "hud.h"
+#include "gdip.h"
+
+#define U32(a) (*(volatile DWORD *)(a))
+#define U8(a)  (*(volatile BYTE *)(a))
+#define S16(a) (*(volatile short *)(a))
+#define GAME        U32(0x537F24)
+#define CAMERA      U32(0x537F98)
+#define MAIN_MENU   U32(0x51F120)
+#define SCOPE       U32(0x51C4F8)   // +0x1172C zoom, 0 to 0xFFF
+#define READ_KEYS   0x44CBB0        // BYTE (cdecl)(BYTE keys[256]), 0x80 = pressed, index = DirectInput code
+#define TURN        0x46AF30        // thiscall with the pig: + = right, 4096 = once around
+#define AIM         0x46A7F0        // the same for the height of the weapon
+#define CAN_AIM     0x467A10
+#define SOUND       U32(0x51BBD4)   // +0x18 speech on
+#define SET_ALL     0x43DE40        // volume, 0 to 100
+#define SET_EFFECTS 0x43DE90
+#define PLACE       0x4A0B50        // cdecl(camera, position, target): 3 numbers each, x, height, z
+#define PLACE_CALL1 0x4A24FB
+#define PLACE_CALL2 0x4A2263
+
+// Numbers of the actions in the table of keys at player + 0x108
+enum { FORWARD, BACK, LEFT, RIGHT, CANCEL, FIRE, JUMP, WEAPONS, LOOK, NOTHING = -1 };
+// G + 0x510
+enum { QUESTION = 0, WAITING = 1, GET_READY = 4, CHOOSE_PIG = 5, TURN_RUNS = 6, PAUSE = 8, WEAPON_MENU = 10, JUMPING = 11 };
+enum { DIK_TAB = 0x0F, DIK_W = 0x11, DIK_A = 0x1E, DIK_S = 0x1F, DIK_D = 0x20, DIK_ALT = 0x38, DIK_SPACE = 0x39, DIK_ALTGR = 0xB8 };
+
+typedef void (__attribute__((thiscall)) *CHANGE)(void *, int);
+typedef BYTE (__attribute__((thiscall)) *ASK)(void *);
+typedef void (__attribute__((thiscall)) *SET_VOLUME)(void *, int);
+typedef void (__cdecl *PLACE_CAMERA)(void *, short *, short *);
+
+// ---- shared by the mouse's thread and the game's ----
+static volatile LONG moved_x, moved_y;      // since the last tick
+static volatile LONG button[2], clicks[2];  // left, right: held now / pressed since the last tick
+static volatile DWORD last_tick;            // no more ticks: no battle
+static volatile LONG menu_open, paused, pause_menu;
+static int speed;                           // percent
+
+// ---- the game's thread ----
+static BOOL orbiting;                       // the right button looks around the pig
+static float orbit;                         // how far around the pig the camera is moved; 4096 = once around, + = the view turns right
+static float height; static BOOL own_height;        // angle of the camera above the pig that was chosen with the mouse
+static BYTE (__cdecl *read_keys)(BYTE *);
+
+static int limit(int v, int most) { return v > most ? most : v < -most ? -most : v; }
+
+static BOOL menu_choose(DWORD game, int cell) {
+    if (cell < 0 || cell > 15 || U32(game + 0x460) != 1 || U32(game + cell * 12 + 8) == 0) return FALSE;
+    U32(game + 0x464) = cell / 4; U32(game + 0x468) = cell % 4;
+    return TRUE;
+}
+
+// The new pause menu: chooses what is under the pointer and returns it
+static int dragging = -1;                   // the volume that follows the pointer while the button is held
+static void set_volume(int which, int percent) {
+    if (SOUND) ((SET_VOLUME)(which == PAUSE_VOLUME ? SET_ALL : SET_EFFECTS))((void *)SOUND, percent);
+}
+static int pause_choose(DWORD game, int *percent) {
+    POINT p; int hit;
+    if (!GetCursorPos(&p) || (hit = pause_hit(p, percent)) < 0) return -1;
+    if ((hit >= PAUSE_NO) != (U8(game + 0x474) == 1)) return -1;        // the picture is older than the game
+    if (hit >= PAUSE_NO) U8(game + 0x476) = hit == PAUSE_YES; else U8(game + 0x475) = hit;
+    return hit;
+}
+
+// What a key or button does is decided when it goes down and stays until it is released. Otherwise a tab that opened the
+// weapon menu would close it in the next tick, and the space that chose a weapon would make the pig jump.
+enum { SPACE, TAB, MOUSE_LEFT, MOUSE_RIGHT, INPUTS };
+static int decide(int input, DWORD game, DWORD pig, DWORD state) {
+    switch (state) {
+    case TURN_RUNS: case JUMPING:
+        if (input == MOUSE_RIGHT && !(pig && U32(pig + 0x2F4))) { orbiting = TRUE; return NOTHING; }
+        return input == SPACE ? JUMP : input == TAB ? WEAPONS : input == MOUSE_LEFT ? FIRE : LOOK;
+    case WEAPON_MENU:
+        if (input == MOUSE_LEFT) {
+            POINT p;
+            if (!inventory_shown()) return FIRE;        // the original menu: takes what the keys have chosen
+            return GetCursorPos(&p) && menu_choose(game, inventory_cell(p)) ? FIRE : NOTHING;
+        }
+        return input == SPACE ? FIRE : CANCEL;
+    case WAITING: case GET_READY:
+        return input == SPACE || input == MOUSE_LEFT ? FIRE : NOTHING;
+    case PAUSE:
+        if (input == MOUSE_LEFT) {
+            int percent, hit = pause_choose(game, &percent);
+            if (hit == PAUSE_VOLUME || hit == PAUSE_EFFECTS) { dragging = hit; set_volume(hit, percent); return NOTHING; }
+            if (hit == PAUSE_SPEECH) return SOUND && U8(SOUND + 0x18) ? LEFT : RIGHT;
+            return hit < 0 ? NOTHING : FIRE;
+        }
+        return input == SPACE ? FIRE : NOTHING;
+    default:                                // a click must not answer a question or leave the battle
+        return input == SPACE ? FIRE : NOTHING;
+    }
+}
+
+static void turn_with_mouse(DWORD game, DWORD player, DWORD pig, DWORD state, int dx, int dy) {
+    static float rest_x, rest_y;            // parts of a step that are left
+    DWORD camera = CAMERA, kind, mode;
+    if (state != TURN_RUNS || !pig || !camera || U8(game + 0x320) == 1 || U8(game + 0x51A) == 1 || U8(game + 0x51B) == 1) { rest_x = rest_y = 0; return; }
+    // Nothing here is sent to the other computers of a network game, so the mouse only turns in a battle on this one
+    mode = U32(camera + 0x84); kind = U32(pig + 0x2EC);
+    float step = speed * .005f;             // 100 %: 8192 steps of the mouse are once around
+    if (mode == 0xE || mode == 0x11) {
+        step *= .5f;
+        if (U32(pig + 0x2F4) == 0x0B && SCOPE) {
+            int zoom = (int)U32(SCOPE + 0x1172C);
+            if (zoom > 0 && zoom < 0x1000) { step *= (0x1000 - zoom) / 4096.f; if (step < .02f) step = .02f; }
+        }
+    }
+    rest_x += dx * step; rest_y += dy * step;
+    int x = (int)rest_x, y = (int)rest_y;
+    rest_x -= x; rest_y -= y;
+    if (orbiting) { orbit += x; height += y; return; }
+    BOOL can_aim = ((ASK)CAN_AIM)((void *)pig);
+    if (mode == 0x12) {                     // looking around: the camera's own angles
+        if (y) S16(camera + 0x76) = limit(S16(camera + 0x76) + y, 0x2BC);
+        if (!U32(pig + 0x2F4)) { if (x) S16(camera + 0x78) = limit(S16(camera + 0x78) - x, 0x400); return; }
+    } else if (can_aim) { if (y) ((CHANGE)AIM)((void *)pig, limit(-y, 0x200)); }
+    else height += y;
+    // Vehicles and guns stay as slow as with the keys. HogsFix' pictures between two ticks need less than 600.
+    if ((kind == 3 || kind == 4) && !U32(pig + 0x170)) return;
+    x = limit(x, kind == 3 || kind == 4 ? 32 : 590);
+    if (!x) return;
+    ((CHANGE)TURN)((void *)pig, x);
+    // This only sets how fast the legs move while turning; a key gives at most 32
+    if (kind != 3 && kind != 4) U32(pig + 0x344) = limit((int)U32(pig + 0x344), 32);
+}
+
+static BYTE __cdecl keys_read(BYTE *keys) {
+    static const BYTE moves[][2] = { { DIK_W, FORWARD }, { DIK_S, BACK }, { DIK_A, LEFT }, { DIK_D, RIGHT } };
+    static int doing[INPUTS] = { NOTHING, NOTHING, NOTHING, NOTHING }; static BOOL down[INPUTS]; static DWORD last_state; static POINT last;
+    BYTE ok = read_keys(keys);
+    DWORD game = GAME, player = game ? U32(game + 0x4FC) : 0, state = game ? U32(game + 0x510) : 0;
+    int dx = InterlockedExchange(&moved_x, 0), dy = InterlockedExchange(&moved_y, 0);
+    if (GetTickCount() - last_tick > 500) dx = dy = 0;           // collected while a battle was loading
+    BOOL now[INPUTS]; now[MOUSE_LEFT] = InterlockedExchange(&clicks[0], 0) || button[0]; now[MOUSE_RIGHT] = InterlockedExchange(&clicks[1], 0) || button[1];
+    // 0 = a person at this computer; + 0x43C and + 0x43D: menu and typing in a network game
+    BOOL here = !MAIN_MENU && player && !((int (__attribute__((thiscall)) *)(void *))U32(U32(player) + 0x18))((void *)player);
+    static BOOL told_menu, told_here;
+    if (MAIN_MENU && player && !told_menu) { told_menu = TRUE; note("Steuerung: Tastatur wird gelesen, aber im Hauptmenue"); }
+    if (here && !told_here) { told_here = TRUE; note("Steuerung: Mensch am Zug, Tasten werden umgesetzt"); }
+    if (!MAIN_MENU && game) { last_tick = GetTickCount(); paused = state == PAUSE || state == QUESTION; menu_open = here && state == WEAPON_MENU; pause_menu = here && state == PAUSE; }
+    if (!ok || !here || (U8(game + 0x320) == 1 && (U8(game + 0x43C) || U8(game + 0x43D)))) {
+        for (int i = 0; i < INPUTS; i++) { doing[i] = NOTHING; down[i] = TRUE; }        // what is held now does nothing later
+        orbiting = FALSE; dragging = -1;
+        return ok;
+    }
+    DWORD pig = U32(player + 0x10);
+    BOOL alt = (keys[DIK_ALT] | keys[DIK_ALTGR]) & 0x80;
+    BOOL walk[4];
+    now[SPACE] = keys[DIK_SPACE] & 0x80; now[TAB] = !alt && (keys[DIK_TAB] & 0x80);
+    for (int i = 0; i < 4; i++) { walk[i] = keys[moves[i][0]] & 0x80; keys[moves[i][0]] = 0; }
+    keys[DIK_SPACE] = keys[DIK_TAB] = 0;
+
+    if (state == WEAPON_MENU) {             // the mouse chooses, but only while it moves: the keys work as well
+        POINT p;
+        if (GetCursorPos(&p) && (p.x != last.x || p.y != last.y)) { if (last_state == WEAPON_MENU) menu_choose(game, inventory_cell(p)); last = p; }
+    }
+    if (state == PAUSE && pause_shown()) {
+        POINT p; int percent;
+        if (!now[MOUSE_LEFT] || !down[MOUSE_LEFT]) dragging = -1;
+        if (dragging >= 0 && GetCursorPos(&p)) {
+            pause_hit(p, &percent);         // also next to the bar
+            set_volume(dragging, percent);
+        } else if (GetCursorPos(&p) && (p.x != last.x || p.y != last.y)) { if (last_state == PAUSE) pause_choose(game, &percent); last = p; }
+    } else dragging = -1;
+    BOOL left_menu = (last_state == WEAPON_MENU || last_state == PAUSE) && state != last_state;
+    last_state = state;
+    for (int i = 0; i < INPUTS; i++) {
+        if (!now[i]) { doing[i] = NOTHING; if (i == MOUSE_RIGHT) orbiting = FALSE; }
+        else if (!down[i]) doing[i] = decide(i, game, pig, state);
+        else if (left_menu) doing[i] = NOTHING;
+        down[i] = now[i];
+    }
+    if (state != TURN_RUNS && state != JUMPING) orbiting = FALSE;
+    const volatile WORD *key = (const volatile WORD *)(player + 0x108);
+    for (int i = 0; i < 4; i++) if (walk[i] && key[moves[i][1]] < 256) keys[key[moves[i][1]]] = 0x80;
+    for (int i = 0; i < INPUTS; i++) if (doing[i] != NOTHING && key[doing[i]] < 256) keys[key[doing[i]]] = 0x80;
+    turn_with_mouse(game, player, pig, state, dx, dy);
+    return ok;
+}
+
+// ---- camera ----
+static float root(float v) { __asm__("fsqrt" : "+t"(v)); return v; }
+static float angle_of(float y, float x) { float r; __asm__("fpatan" : "=t"(r) : "0"(x), "u"(y) : "st(1)"); return r; }
+static void sine(float a, float *s, float *c) { __asm__("fsincos" : "=t"(*c), "=u"(*s) : "0"(a)); }
+static short whole(float v) { return v > 32000 ? 32000 : v < -32000 ? -32000 : (short)v; }
+
+// The game puts its camera behind the pig in every tick and then moves it there softly. This moves the place around the pig.
+static void __cdecl camera_placed(void *camera, short *at, short *target) {
+    DWORD game = GAME, player = game ? U32(game + 0x4FC) : 0, pig = player ? U32(player + 0x10) : 0, state = game ? U32(game + 0x510) : 0;
+    BOOL ours = pig && U32((DWORD)camera + 0x54) == pig && !((int (__attribute__((thiscall)) *)(void *))U32(U32(player) + 0x18))((void *)player);
+    if (!ours || state == WAITING) { orbit = 0; own_height = FALSE; }
+    if (!orbiting) orbit = 0;
+    // The game keeps the angle the camera has at the moment, within its limits. So a chosen angle is set, not added each time,
+    // and with a weapon to aim it is simply left to the game again.
+    if (ours) {
+        const float unit = 6.2831853f / 4096;
+        float x = at[0] - target[0], h = at[1] - target[1], z = at[2] - target[2], flat = root(x * x + z * z), reach = root(flat * flat + h * h), s, c;
+        if (!orbiting && ((ASK)CAN_AIM)((void *)pig)) { own_height = FALSE; height = 0; }
+        else if (!own_height && height && flat > 1) { height += angle_of(h, flat) / unit; own_height = TRUE; }
+        if (flat > 1 && (orbit || own_height)) {
+            float wider = 1;
+            if (own_height) {
+                if (height > 850) height = 850;     // 75 degrees
+                if (height < -60) height = -60;     // the game keeps the camera above the ground itself
+                sine(height * unit, &s, &c);
+                at[1] = whole(target[1] + reach * s); wider = reach * c / flat;
+            }
+            sine(orbit * unit, &s, &c);
+            at[0] = whole(target[0] + (x * c + z * s) * wider);
+            at[2] = whole(target[2] + (z * c - x * s) * wider);
+        }
+    } else height = 0;
+    ((PLACE_CAMERA)PLACE)(camera, at, target);
+}
+
+static void write_code(DWORD at, BYTE op, DWORD to) {
+    DWORD old;
+    if (!VirtualProtect((void *)at, 5, PAGE_EXECUTE_READWRITE, &old)) return;
+    *(BYTE *)at = op; *(DWORD *)(at + 1) = to - at - 5;
+    VirtualProtect((void *)at, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), (void *)at, 5);
+}
+static BOOL change_code(void) {
+    static const BYTE keys[] = { 0xA1, 0xD0, 0xC1, 0x51, 0x00, 0x56, 0x85, 0xC0 }, turn[] = { 0x83, 0xEC, 0x08, 0x53, 0x56, 0x8B, 0xF1, 0x57 },
+        aim[] = { 0x53, 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x10, 0x32 }, can[] = { 0x53, 0x56, 0x8B, 0xF1, 0x8B, 0x0D, 0x24, 0x7F, 0x53, 0x00 },
+        place[] = { 0x83, 0xEC, 0x28, 0x55, 0x56, 0x8B, 0x74, 0x24, 0x34 }, call1[] = { 0xE8, 0x50, 0xE6, 0xFF, 0xFF }, call2[] = { 0xE8, 0xE8, 0xE8, 0xFF, 0xFF };
+    if (!same((BYTE *)READ_KEYS, keys, sizeof keys) || !same((BYTE *)TURN, turn, sizeof turn) || !same((BYTE *)AIM, aim, sizeof aim)
+        || !same((BYTE *)CAN_AIM, can, sizeof can) || !same((BYTE *)PLACE, place, sizeof place)
+        || !same((BYTE *)PLACE_CALL1, call1, sizeof call1) || !same((BYTE *)PLACE_CALL2, call2, sizeof call2)) return FALSE;
+    // the replaced first instruction, then on with the rest of the function
+    BYTE *start = VirtualAlloc(NULL, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!start) return FALSE;
+    CopyMemory(start, keys, 5); start[5] = 0xE9; *(DWORD *)(start + 6) = READ_KEYS + 5 - (DWORD)start - 10;
+    read_keys = (BYTE (__cdecl *)(BYTE *))start;
+    write_code(PLACE_CALL1, 0xE8, (DWORD)camera_placed); write_code(PLACE_CALL2, 0xE8, (DWORD)camera_placed);
+    write_code(READ_KEYS, 0xE9, (DWORD)keys_read);
+    return TRUE;
+}
+
+// ---- the mouse's thread ----
+static DWORD focus_since;       // 0: another program is in front
+static volatile LONG reports;   // from the mouse
+
+static BOOL in_front(void) {
+    DWORD pid = 0; HWND h = GetForegroundWindow();
+    if (h) GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId()) { focus_since = 0; button[0] = button[1] = clicks[0] = clicks[1] = 0; return FALSE; }
+    if (!focus_since) focus_since = GetTickCount() | 1;
+    return TRUE;
+}
+// The click that brings the game back to the front must not fire
+static void press(int i, BOOL down) {
+    if (!down) button[i] = 0;
+    else if (GetTickCount() - focus_since > 300) { button[i] = 1; clicks[i] = 1; }
+}
+static LRESULT CALLBACK mouse_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_INPUT) {
+        RAWINPUT in; UINT size = sizeof in;
+        if (GetRawInputData((HRAWINPUT)l, RID_INPUT, &in, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 && in.header.dwType == RIM_TYPEMOUSE && in_front()) {
+            USHORT f = in.data.mouse.usButtonFlags;
+            reports++;
+            if (!(in.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)) { InterlockedExchangeAdd(&moved_x, in.data.mouse.lLastX); InterlockedExchangeAdd(&moved_y, in.data.mouse.lLastY); }
+            if (f & RI_MOUSE_LEFT_BUTTON_DOWN) press(0, TRUE);
+            if (f & RI_MOUSE_RIGHT_BUTTON_DOWN) press(1, TRUE);
+            if (f & RI_MOUSE_LEFT_BUTTON_UP) press(0, FALSE);
+            if (f & RI_MOUSE_RIGHT_BUTTON_UP) press(1, FALSE);
+        }
+    }
+    return DefWindowProcA(h, m, w, l);
+}
+
+static LRESULT CALLBACK pointer_proc(HWND h, UINT m, WPARAM w, LPARAM l) { return m == WM_NCHITTEST ? HTTRANSPARENT : DefWindowProcA(h, m, w, l); }
+
+// The game hides the pointer of Windows, so the weapon menu gets its own
+#define POINTER 40
+static BOOL draw_pointer(HWND h) {
+    static const PointF shape[7] = { { 3, 2 }, { 3, 28 }, { 9.5f, 22.5f }, { 14, 32.5f }, { 19, 30.3f }, { 14.6f, 20.6f }, { 23, 20 } };
+    BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), POINTER, -POINTER, 1, 32, BI_RGB, 0, 0, 0, 0, 0 }, { { 0, 0, 0, 0 } } };
+    ULONG_PTR token; struct { UINT32 version; void *callback; BOOL a, b; } in = { 1, NULL, FALSE, FALSE };
+    void *bits; GP image, g, brush, pen; BOOL ok = FALSE;
+    if (GdiplusStartup(&token, &in, NULL)) return FALSE;
+    HDC dc = CreateCompatibleDC(NULL); HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (bmp) {
+        HGDIOBJ before = SelectObject(dc, bmp);
+        if (!GdipCreateBitmapFromScan0(POINTER, POINTER, POINTER * 4, 0xE200B, bits, &image)) {
+            if (!GdipGetImageGraphicsContext(image, &g)) {
+                GdipSetSmoothingMode(g, 4);
+                if (!GdipCreateSolidFill(0xFFFFFFFF, &brush)) { GdipFillPolygon2(g, brush, shape, 7); GdipDeleteBrush(brush); }
+                if (!GdipCreatePen1(0xFFFF2E93, 2.4f, 0, &pen)) {
+                    GdipSetPenLineJoin(pen, 2);
+                    for (int i = 0; i < 7; i++) GdipDrawLine(g, pen, shape[i].x, shape[i].y, shape[(i + 1) % 7].x, shape[(i + 1) % 7].y);
+                    GdipDeletePen(pen);
+                }
+                GdipFlush(g, 1); GdipDeleteGraphics(g);
+                POINT zero = { 0, 0 }; SIZE size = { POINTER, POINTER }; BLENDFUNCTION blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+                ok = UpdateLayeredWindow(h, NULL, &zero, &size, dc, &zero, 0, &blend, ULW_ALPHA);
+            }
+            GdipDisposeImage(image);
+        }
+        SelectObject(dc, before); DeleteObject(bmp);
+    }
+    DeleteDC(dc);
+    return ok;
+}
+
+// Windows applies the fix "IgnoreAltTab" to the game, and that replaces RegisterRawInputDevices with a function that always
+// fails. The real one is found in the list of functions of user32.dll itself; GetProcAddress may be redirected as well.
+typedef BOOL (WINAPI *REGISTER)(const RAWINPUTDEVICE *, UINT, UINT);
+static REGISTER real_register(void) {
+    BYTE *b = (BYTE *)GetModuleHandleA("user32.dll");
+    if (!b) return RegisterRawInputDevices;
+    IMAGE_DATA_DIRECTORY *d = &((IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    IMAGE_EXPORT_DIRECTORY *e = (IMAGE_EXPORT_DIRECTORY *)(b + d->VirtualAddress);
+    const DWORD *names = (const DWORD *)(b + e->AddressOfNames), *places = (const DWORD *)(b + e->AddressOfFunctions); const WORD *numbers = (const WORD *)(b + e->AddressOfNameOrdinals);
+    for (DWORD i = 0; i < e->NumberOfNames; i++) {
+        if (lstrcmpA((const char *)b + names[i], "RegisterRawInputDevices")) continue;
+        DWORD at = places[numbers[i]];
+        if (at >= d->VirtualAddress && at < d->VirtualAddress + d->Size) break;     // only the name of a function elsewhere
+        return (REGISTER)(b + at);
+    }
+    return RegisterRawInputDevices;
+}
+// The mouse itself reports its movement ("raw input"). FC_MOUSE_SIMPLE=1 leaves that out, for tests.
+static BOOL hear_mouse(HMODULE self) {
+    char v[4], line[120]; DWORD error = 0;
+    static HWND h;
+    if (GetEnvironmentVariableA("FC_MOUSE_SIMPLE", v, sizeof v) == 1) return FALSE;
+    for (int i = 0; i < 2; i++) {               // some systems may not allow the first kind of window
+        if (!h) h = CreateWindowExA(i ? WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE : 0, "FCMouse", "", i ? WS_POPUP : 0, 0, 0, 0, 0, i ? NULL : HWND_MESSAGE, NULL, self, NULL);
+        if (!h) { wsprintfA(line, "Steuerung: Mausfenster %d nicht moeglich, Fehler %u", i, GetLastError()); note(line); continue; }
+        RAWINPUTDEVICE mouse = { 1, 2, RIDEV_INPUTSINK, h };
+        if (real_register()(&mouse, 1, sizeof mouse)) return TRUE;
+        error = GetLastError(); wsprintfA(line, "Steuerung: Maus %d nicht angemeldet, Fehler %u", i, error); note(line);
+        DestroyWindow(h); h = NULL;
+    }
+    return FALSE;
+}
+// Without that: the way of the pointer, which is put back to the middle of the window whenever it gets far from there
+static int distance(POINT a, POINT b) { int x = a.x > b.x ? a.x - b.x : b.x - a.x, y = a.y > b.y ? a.y - b.y : b.y - a.y; return x > y ? x : y; }
+static void read_pointer(const RECT *r, BOOL turning) {
+    static BOOL held[2], known, moved; static POINT last, left; static DWORD looked, moved_at;
+    POINT p, from, middle = { (r->left + r->right) / 2, (r->top + r->bottom) / 2 };
+    BOOL fresh = GetTickCount() - looked > 150;     // after a pause or another program: what happened meanwhile does not count
+    looked = GetTickCount();
+    for (int i = 0; i < 2; i++) {
+        SHORT key = GetAsyncKeyState(i ? VK_RBUTTON : VK_LBUTTON); BOOL down = (key & 0x8000) != 0;
+        if (fresh) { held[i] = down; button[i] = 0; continue; }
+        if (!down && !held[i] && (key & 1)) { press(i, TRUE); press(i, FALSE); }        // shorter than the time between two looks
+        if (down != held[i]) { held[i] = down; press(i, down); }
+    }
+    if (!turning || !GetCursorPos(&p)) { known = FALSE; return; }
+    if (!known || fresh) { last = p; moved = FALSE; known = TRUE; }
+    from = last;
+    if (moved) {                                    // it can take a moment until it is in the middle, and it may be seen at the old place again
+        if (GetTickCount() - moved_at > 100) moved = FALSE;
+        else if (distance(p, left) < distance(p, middle)) return;
+    }
+    InterlockedExchangeAdd(&moved_x, p.x - from.x); InterlockedExchangeAdd(&moved_y, p.y - from.y);
+    last = p;
+    if (!moved && distance(p, middle) > (r->bottom - r->top) / 4 && SetCursorPos(middle.x, middle.y)) { left = p; last = middle; moved = TRUE; moved_at = GetTickCount(); }
+}
+
+static DWORD WINAPI mouse_thread(LPVOID self) {
+    WNDCLASSA wc = { 0 }; MSG msg; HWND owner = NULL, pointer = NULL; BOOL held = FALSE, was_open = FALSE; DWORD seen = 0;
+    wc.lpfnWndProc = mouse_proc; wc.hInstance = self; wc.lpszClassName = "FCMouse"; RegisterClassA(&wc);
+    wc.lpfnWndProc = pointer_proc; wc.lpszClassName = "FCPointer"; RegisterClassA(&wc);
+    if (!change_code()) { note("Steuerung: unerwarteter Code, die Steuerung bleibt wie im Original"); return 0; }
+    BOOL raw = hear_mouse(self), told = FALSE; int silent = 0; POINT before = { 0, 0 }; char line[160];
+    note(raw ? "Neue Steuerung mit Tastatur und Maus aktiv" : "Neue Steuerung mit Tastatur und Maus aktiv, Maus ueber den Zeiger");
+    for (;;) {
+        MsgWaitForMultipleObjects(0, NULL, FALSE, was_open || (!raw && held) ? 8 : 50, QS_ALLINPUT);
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&msg);
+        BOOL battle = last_tick && GetTickCount() - last_tick < 400 && in_front();
+        if (battle && (!owner || !IsWindow(owner))) { owner = NULL; pointer = NULL; EnumWindows(find_game, (LPARAM)&owner); }
+        // The pointer stays in the game's window (there may be more monitors), but never in a pause or when it is not in front
+        RECT r = { 0, 0, 0, 0 }; POINT p = { 0, 0 }; BOOL keep = battle && !paused && owner && GetClientRect(owner, &r) && r.right > 0;
+        if (keep) { ClientToScreen(owner, &p); OffsetRect(&r, p.x, p.y); }
+        if (keep && GetTickCount() - seen > 100) {      // Windows lets go of it when another window comes to the front
+            BOOL done = ClipCursor(&r); seen = GetTickCount(); held = TRUE;
+            if (!told) {
+                told = TRUE; GetCursorPos(&p);
+                wsprintfA(line, "Steuerung: Kampf, Fenster %d,%d bis %d,%d, Zeiger %d,%d, begrenzt %d", r.left, r.top, r.right, r.bottom, p.x, p.y, done); note(line);
+            }
+        } else if (!keep && held) { ClipCursor(NULL); held = FALSE; }
+        if (keep && raw && !reports && GetCursorPos(&p)) {
+            if ((p.x != before.x || p.y != before.y) && ++silent > 20) { raw = FALSE; note("Steuerung: Die Maus meldet nichts, weiter ueber den Zeiger"); }
+            before = p;
+        }
+        // In the pause the pointer may leave the window; it is only drawn above it
+        BOOL pausing = battle && pause_menu && pause_shown() && owner && GetClientRect(owner, &r) && r.right > 0;
+        if (pausing) { p.x = p.y = 0; ClientToScreen(owner, &p); OffsetRect(&r, p.x, p.y); }
+        if ((keep || pausing) && !raw) read_pointer(&r, !menu_open && !pausing);
+        BOOL open = pausing || (keep && menu_open && inventory_shown());
+        if (open) {
+            if (!was_open && !pausing && inventory_middle(&p)) SetCursorPos(p.x, p.y);
+            if (!pointer) {
+                pointer = CreateWindowExA(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, "FCPointer", "", WS_POPUP, 0, 0, POINTER, POINTER, owner, NULL, self, NULL);
+                if (pointer) draw_pointer(pointer);
+            }
+            CURSORINFO c; c.cbSize = sizeof c;
+            BOOL own = !(GetCursorInfo(&c) && (c.flags & CURSOR_SHOWING) && c.hCursor);
+            if (GetCursorPos(&p) && !PtInRect(&r, p)) own = FALSE;
+            if (pointer) SetWindowPos(pointer, HWND_TOP, p.x - 3, p.y - 2, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | (own ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+        } else if (was_open && pointer) ShowWindow(pointer, SW_HIDE);
+        was_open = open;
+    }
+    return 0;
+}
+
+static BOOL started;
+BOOL controls_on(void) { return started; }
+void start_controls(HMODULE self, int percent) {
+    started = TRUE;
+    speed = percent < 20 ? 20 : percent > 300 ? 300 : percent;
+    HANDLE t = CreateThread(NULL, 0, mouse_thread, self, 0, NULL);
+    if (t) CloseHandle(t);
+}
