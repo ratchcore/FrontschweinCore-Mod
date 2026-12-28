@@ -18,10 +18,12 @@ namespace FCLauncher
             };
             AppDomain.CurrentDomain.UnhandledException += (s, a) => Log.Write("ABSTURZ des Launchers: " + a.ExceptionObject);
             Lang.English = Lang.IsEnglish(Lang.File, System.Globalization.CultureInfo.CurrentUICulture);
+            bool shot = e.Args.Length >= 2 && e.Args[0] == "--shot";
+            if (shot && e.Args.Length >= 3) Lang.English = e.Args[2] == "en";
             var w = new MainWindow();
             MainWindow = w;
-            // Developer switch: render every page into PNG files and quit
-            if (e.Args.Length >= 2 && e.Args[0] == "--shot") { w.RenderPages(Path.GetFullPath(e.Args[1])); return; }
+            // Developer switch: render every page into PNG files and quit (optional third argument: de or en)
+            if (shot) { w.RenderPages(Path.GetFullPath(e.Args[1])); return; }
             w.Show();
         }
     }

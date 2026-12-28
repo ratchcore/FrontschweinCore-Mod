@@ -178,6 +178,14 @@ static class Tests
         bool inside = false; try { GameSources.Copy(steam, Path.Combine(steam, "Spiel"), mod); } catch (IOException) { inside = true; }
         Is("never into the original", inside, true);
 
+        // the news page: rewritten for every version (run from the repository's root)
+        Is("news match the version", File.ReadAllText("src/FCLauncher.csproj").Contains("<Version>" + News.Version + "</Version>"), true);
+        foreach (bool en in new[] { false, true })
+        {
+            Lang.English = en;
+            Is("news filled " + Lang.Code, News.Greeting.Length > 0 && News.Sections().All(x => x.Title.Length > 0 && x.Items.Length > 0 && x.Items.All(i => i.Length > 0)), true);
+        }
+
         Directory.Delete(dir, true);
         Console.WriteLine($"{count - failed}/{count} ok");
         return failed;

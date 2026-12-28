@@ -1,3 +1,9 @@
+# 2.1.0
+
+- FC Launcher: neue Startseite „Neuigkeiten“ mit Begrüßung und allem zum letzten Update
+- FC Launcher: die Seite „Start“ heißt jetzt „Spielen“
+- Englisch: Im Fenster der Schweineauswahl steht jetzt auch die nächste Mission
+
 # 2.0.0
 
 - Behoben: Auf manchen PCs startete die GOG-Version nicht (kein Fenster, das Spiel blieb im Hintergrund hängen)

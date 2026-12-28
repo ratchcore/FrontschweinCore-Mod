@@ -688,11 +688,16 @@ static const WCHAR *job_name(const SHOWN *p, int pig) {
     const WCHAR *name = job < 0 || job >= 17 ? NULL : (english ? job_en : job_de)[own ? 0 : 1][job];
     return name ? name : L"";
 }
-// fetext 249 and on: the names of the missions (only the German ones are built in)
+// fetext 249 and on: the names of the missions, as the German and the English game have them
 static const WCHAR *const mission_de[] = { L"DIE PATROUILLE", L"GRABENKRIEG", L"INSELSPRINGEN", L"MORGENROT", L"HALLO? HALLO?", L"BELAGERUNGSZUSTAND", L"SPION GEGEN SPION",
     L"GESCHNETZELTES", L"DIE WÜSTE BEBT!", L"HOCH HINAUS", L"TRAININGSLAGER", L"RETTET DAS SCHWEIN", L"IM WESTEN WAS NEUES", L"HEISSKALTER EINSATZ", L"AUF GEFECHTSSTATION",
     L"SCHLACHTHAUS NUMMER 5", L"EIN AKT DER BARBAREI", L"VERSTECKSPIEL", L"GIFTMISCHER", L"HEILPRAKTIKER", L"CHIRURGISCHER SCHLAG", L"LATRINENDIENST", L"HELDEN GESUCHT",
     L"SCHLACHTPLATTE", L"AN DIE TRÖGE", L"DER BRÜCKENKOPF" };
+static const WCHAR *const mission_en[] = { L"ROUTINE PATROL", L"TRENCH WARFARE", L"ISLAND INVASION", L"MORNING GLORY!", L"COMMUNICATION BREAKDOWN", L"UNDER SIEGE", L"THE SPYING GAME",
+    L"BANGERS 'N' MASH", L"JUST DESERTS", L"THE VILLAGE PEOPLE", L"BOOT CAMP", L"SAVING PRIVATE RIND", L"OVER THE TOP", L"GLACIER GUNS", L"BATTLE STATIONS",
+    L"GENEVA CONVENTION", L"FORTIFIED SWINE", L"I SPY...", L"CHEMICAL COMPOUND", L"ACHILLES HEAL", L"ASSASSINATION", L"HIGH AND DRY", L"HERO WARSHIP",
+    L"HAMBURGER HILL", L"WELL, WELL, WELL!", L"THE WAR FOUNDATION" };
+_Static_assert(sizeof mission_en == sizeof mission_de, "one English name for each mission");
 static void squad_pig(const SHOWN *p, int page, int i, BOOL selected) {
     RectF b = item_box(page, first_pig(page) + i);
     button(b, L"", selected);
@@ -714,9 +719,9 @@ static void draw_squad(const SHOWN *p, RectF figure, int mark) {
             WCHAR line[64];
             wsprintfW(line, TR(L"BEFÖRDERUNGSPUNKTE: %d", L"PROMOTION POINTS: %d"), p->points);
             write(SEMI, 28, 0xFFC98FB5, centred, figure.x - 150, figure.y + figure.h + 50, figure.w + 300, 44, line);
-            if (!english && p->mission >= 0 && p->mission < (int)(sizeof mission_de / sizeof *mission_de)) {
-                write(SEMI, 24, 0xFF8A5A80, centred, figure.x - 150, figure.y + figure.h + 110, figure.w + 300, 36, L"NÄCHSTE MISSION");
-                write(BOLD, 34, 0xFFFFFFFF, centred, figure.x - 150, figure.y + figure.h + 150, figure.w + 300, 50, mission_de[p->mission]);
+            if (p->mission >= 0 && p->mission < (int)(sizeof mission_de / sizeof *mission_de)) {
+                write(SEMI, 24, 0xFF8A5A80, centred, figure.x - 150, figure.y + figure.h + 110, figure.w + 300, 36, TR(L"NÄCHSTE MISSION", L"NEXT MISSION"));
+                write(BOLD, 34, 0xFFFFFFFF, centred, figure.x - 150, figure.y + figure.h + 150, figure.w + 300, 50, (english ? mission_en : mission_de)[p->mission]);
             }
         }
         for (int i = 0; i < 8 && first + i < items(page); i++) squad_pig(p, page, i, FALSE);

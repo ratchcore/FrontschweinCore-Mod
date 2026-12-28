@@ -43,7 +43,6 @@ passt, die GitHub für sie angibt. Dabei werden keine Daten über dich verschick
 ## Stand
 
 Getestet unter Windows 11 mit der GOG- und der Steam-Version. Andere Ausgaben (CD) werden nicht unterstützt.
-Speichern und Laden ist noch nicht ausführlich getestet.
 RivaTuner/MSI Afterburner braucht eine Ausnahme für das Spiel, sonst kann es beim Beenden hängen.
 
 ## Danke

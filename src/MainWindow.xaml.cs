@@ -72,9 +72,13 @@ namespace FCLauncher
                 box.ItemsSource = new[] { new Choice { Text = Lang.T("Details hoch", "High detail"), Value = 0 }, new Choice { Text = Lang.T("Details mittel", "Medium detail"), Value = 1 }, new Choice { Text = Lang.T("Details niedrig", "Low detail"), Value = 2 } };
             loading = false;
 
+            GreetingTitle.Text = News.GreetingTitle;
+            GreetingText.Text = News.Greeting;
+            NewsList.ItemsSource = News.Sections();
+
             string dir = GameFolder.Locate(ReadSavedFolder(), LauncherDir);
             game = dir == null ? null : new GameFolder(dir);
-            NavStart.IsChecked = true;
+            NavNews.IsChecked = true;
             var suggested = game != null ? GameSources.VersionOf(game.Dir)
                 : GameSources.Find(GameVersion.Gog) == null && GameSources.Find(GameVersion.Steam) != null ? GameVersion.Steam : GameVersion.Gog;
             (suggested == GameVersion.Steam ? SourceSteam : SourceGog).IsChecked = true;
@@ -575,9 +579,10 @@ namespace FCLauncher
         void Nav_Checked(object s, RoutedEventArgs e)
         {
             var pages = new (RadioButton nav, UIElement page)[]
-            { (NavStart, PageStart), (NavSettings, PageSettings), (NavMods, PageMods), (NavUpdates, PageUpdates), (NavInfo, PageInfo) };
+            { (NavNews, PageNews), (NavPlay, PagePlay), (NavSettings, PageSettings), (NavMods, PageMods), (NavUpdates, PageUpdates), (NavInfo, PageInfo) };
             foreach (var p in pages) p.page.Visibility = p.nav == s ? Visibility.Visible : Visibility.Collapsed;
         }
+        void ToPlay_Click(object s, RoutedEventArgs e) => NavPlay.IsChecked = true;
         void Minimize_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
         void Maximize_Click(object s, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         void Close_Click(object s, RoutedEventArgs e) => Close();
@@ -594,7 +599,7 @@ namespace FCLauncher
             ShowInTaskbar = false; ShowActivated = false;
             UpdateAutoBox.IsChecked = false;    // no network for the pictures
             Show();
-            var navs = new[] { NavStart, NavSettings, NavMods, NavUpdates, NavInfo };
+            var navs = new[] { NavNews, NavPlay, NavSettings, NavMods, NavUpdates, NavInfo };
             for (int i = 0; i < navs.Length; i++)
             {
                 navs[i].IsChecked = true;

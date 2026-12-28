@@ -41,7 +41,8 @@
           </DockPanel>
         </Border>
         <StackPanel>
-          <RadioButton x:Name="NavStart" Style="{StaticResource Nav}" Content="Start" Checked="Nav_Checked" Tag="M0,10 L10,0 L20,10 L17,10 L17,19 L12,19 L12,13 L8,13 L8,19 L3,19 L3,10 Z"/>
+          <RadioButton x:Name="NavNews" Style="{StaticResource Nav}" Content="{l:T 'Neuigkeiten', 'News'}" Checked="Nav_Checked" Tag="M0,1 L20,1 L20,19 L0,19 Z M3,4 L3,9 L17,9 L17,4 Z M3,11.5 L3,13.5 L17,13.5 L17,11.5 Z M3,15 L3,17 L12,17 L12,15 Z"/>
+          <RadioButton x:Name="NavPlay" Style="{StaticResource Nav}" Content="{l:T 'Spielen', 'Play'}" Checked="Nav_Checked" Tag="M2,0 L20,10 L2,20 Z"/>
           <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Content="{l:T 'Einstellungen', 'Settings'}" Checked="Nav_Checked" Tag="M8,0 L12,0 L12.6,2.8 L14.6,3.7 L17,2.1 L19.9,5 L18.3,7.4 L19.2,9.4 L20,10 L20,12 L17.6,12.8 L16.6,14.8 L17.9,17 L15,19.9 L12.8,18.6 L12,20 L8,20 L7.2,17.6 L5.2,16.6 L3,17.9 L0.1,15 L1.4,12.8 L0,12 L0,8 L2.4,7.2 L3.4,5.2 L2.1,3 L5,0.1 L7.2,1.4 Z M10,6.5 A3.5,3.5 0 1 0 10.01,6.5 Z"/>
           <RadioButton x:Name="NavMods" Style="{StaticResource Nav}" Content="Mods" Checked="Nav_Checked" Tag="M0,2 L7,2 L9,4.5 L20,4.5 L20,18 L0,18 Z"/>
           <RadioButton x:Name="NavUpdates" Style="{StaticResource Nav}" Content="Updates" Checked="Nav_Checked" Tag="M8,0 L12,0 L12,9 L17,9 L10,16 L3,9 L8,9 Z M0,18 L20,18 L20,20 L0,20 Z"/>
@@ -53,38 +54,62 @@
     <Grid Grid.Row="1" Grid.Column="1">
       <Grid.Background><LinearGradientBrush StartPoint="0,1" EndPoint="1,0"><GradientStop Color="#1E1420" Offset="0.45"/><GradientStop Color="#5A2645" Offset="1"/></LinearGradientBrush></Grid.Background>
 
-      <!-- Start -->
-      <Grid x:Name="PageStart" Margin="26,20,26,22">
+      <!-- Neuigkeiten: die erste Seite nach dem Start, Texte in News.cs -->
+      <ScrollViewer x:Name="PageNews" VerticalScrollBarVisibility="Auto" Padding="26,20">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,14">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Play}" FontSize="19" Height="46" Padding="0" Width="210" VerticalAlignment="Center" Click="ToPlay_Click" Content="{l:T 'ZUM SPIELEN', 'LET’S PLAY'}"/>
+            <TextBlock Text="{l:T 'NEUIGKEITEN', 'NEWS'}" Style="{StaticResource H1}"/>
+          </DockPanel>
+          <Border Style="{StaticResource CardBox}" BorderBrush="{StaticResource Hot}" BorderThickness="0,4,0,0">
+            <StackPanel>
+              <TextBlock x:Name="GreetingTitle" Style="{StaticResource H2}"/>
+              <TextBlock x:Name="GreetingText" Margin="0,8,0,0" FontSize="16"/>
+              <TextBlock Text="– RatchCore" Style="{StaticResource Dim}" HorizontalAlignment="Right" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <ItemsControl x:Name="NewsList" Focusable="False">
+            <ItemsControl.ItemTemplate><DataTemplate>
+              <Border Style="{StaticResource CardBox}" Margin="0,14,0,0">
+                <StackPanel>
+                  <TextBlock Text="{Binding Title}" Style="{StaticResource H2}" Margin="0,0,0,6"/>
+                  <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                      <DockPanel Margin="0,3">
+                        <TextBlock DockPanel.Dock="Left" Text="•" Foreground="{StaticResource Olive}" Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding}"/>
+                      </DockPanel>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Spielen -->
+      <Grid x:Name="PagePlay" Margin="26,20,26,22">
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <!-- Das Banner trägt den Namen selbst und wird immer ganz gezeigt -->
         <Image Source="assets/banner.png" Stretch="Uniform" MinHeight="150" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="FrontschweinCore Launcher"/>
         <Grid Grid.Row="1" Margin="0,18,0,0">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <Border Style="{StaticResource CardBox}" BorderBrush="{StaticResource Hot}" BorderThickness="0,4,0,0">
-            <StackPanel>
-              <TextBlock Text="{l:T 'NEUIGKEITEN', 'NEWS'}" Style="{StaticResource H2}"/>
-              <TextBlock Text="Version 1.0" FontWeight="SemiBold" Margin="0,8,0,4"/>
-              <TextBlock Text="{l:T '•  Neues HUD: Waffe, Kraftleiste, Timer und Karte', '•  New HUD: weapon, power bar, timer and map'}" Margin="0,2"/>
-              <TextBlock Text="{l:T '•  Neues Inventar und Pausenmenü', '•  New inventory and pause menu'}" Margin="0,2"/>
-              <TextBlock Text="{l:T '•  Tastatur und Maus: WASD, Maus-Kamera, Waffen per Klick', '•  Keyboard and mouse: WASD, mouse camera, weapons by click'}" Margin="0,2"/>
-              <TextBlock Text="{l:T '•  WQHD und FPS-Anzeige', '•  WQHD and FPS counter'}" Margin="0,2"/>
+          <Border Style="{StaticResource CardBox}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{l:T 'SCHNELLEINSTELLUNGEN', 'QUICK SETTINGS'}" Style="{StaticResource H2}" Margin="0,0,0,12"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="10"/><RowDefinition/></Grid.RowDefinitions>
+                <ComboBox x:Name="QuickRes" SelectionChanged="Resolution_Changed" MaxDropDownHeight="260" AutomationProperties.Name="{l:T 'Auflösung', 'Resolution'}"/>
+                <ComboBox x:Name="QuickDetail" Grid.Column="2" SelectionChanged="Detail_Changed" AutomationProperties.Name="{l:T 'Detailstufe', 'Detail level'}"/>
+                <ComboBox x:Name="QuickMode" Grid.Row="2" SelectionChanged="Mode_Changed" AutomationProperties.Name="{l:T 'Anzeige', 'Display'}"/>
+                <ComboBox x:Name="QuickFps" Grid.Row="2" Grid.Column="2" SelectionChanged="Fps_Changed" AutomationProperties.Name="{l:T 'Bildrate im Kampf', 'Frame rate in battle'}"/>
+              </Grid>
             </StackPanel>
           </Border>
-          <StackPanel Grid.Column="2">
-            <Border Style="{StaticResource CardBox}" Padding="16,11">
-              <StackPanel>
-                <TextBlock Text="{l:T 'SCHNELLEINSTELLUNGEN', 'QUICK SETTINGS'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,8"/>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="8"/><RowDefinition/></Grid.RowDefinitions>
-                  <ComboBox x:Name="QuickRes" SelectionChanged="Resolution_Changed" MaxDropDownHeight="260" AutomationProperties.Name="{l:T 'Auflösung', 'Resolution'}"/>
-                  <ComboBox x:Name="QuickDetail" Grid.Column="2" SelectionChanged="Detail_Changed" AutomationProperties.Name="{l:T 'Detailstufe', 'Detail level'}"/>
-                  <ComboBox x:Name="QuickMode" Grid.Row="2" SelectionChanged="Mode_Changed" AutomationProperties.Name="{l:T 'Anzeige', 'Display'}"/>
-                  <ComboBox x:Name="QuickFps" Grid.Row="2" Grid.Column="2" SelectionChanged="Fps_Changed" AutomationProperties.Name="{l:T 'Bildrate im Kampf', 'Frame rate in battle'}"/>
-                </Grid>
-              </StackPanel>
-            </Border>
-            <Button x:Name="PlayButton" Style="{StaticResource Play}" Margin="0,14,0,8" Click="Play_Click">
+          <StackPanel Grid.Column="2" VerticalAlignment="Center">
+            <Button x:Name="PlayButton" Style="{StaticResource Play}" Margin="0,0,0,8" Click="Play_Click">
               <StackPanel Orientation="Horizontal">
                 <Path x:Name="PlayIcon" Data="M0,0 L16,10 L0,20 Z" Fill="White" VerticalAlignment="Center" Margin="0,0,14,0"/>
                 <TextBlock x:Name="PlayText"/>
