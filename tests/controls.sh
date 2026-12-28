@@ -13,6 +13,7 @@ press() { xdotool mousedown "$1"; sleep "${2-.2}"; xdotool mouseup "$1"; }
 rel() { for i in 1 2 3 4; do xdotool mousemove_relative -- "$1" "$2"; sleep .03; done; }
 rel_held() { xdotool mousedown 3; sleep .15; rel 100 0; sleep .2; xdotool mouseup 3; }
 both() { xdotool keydown space; sleep .15; xdotool keyup space; }
+step "H tritt" hold h; step "G denkt, solange die Taste unten ist" hold g
 step "W" hold w; step "A" hold a; step "S" hold s; step "D" hold d; step "Leertaste springt" hold space
 step "Maus rechts" rel 60 0; step "Maus links" rel -60 0
 step "rechte Maustaste ohne Waffe: Kamera um das Schwein" rel_held

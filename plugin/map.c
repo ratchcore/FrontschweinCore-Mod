@@ -113,6 +113,7 @@ static BOOL replace_call(void) {
 // ---- drawing ---- the panel is 600 x 690 units, the map 536 x 536 of them at 32, 88
 #define PANEL_W 600
 #define PANEL_H 690
+#define KEYS_H 64             // more, for the line with the keys of the new controls
 #define MAP_X 32
 #define MAP_Y 88
 #define MAP_W 536
@@ -138,16 +139,27 @@ static void slanted(REAL x, REAL y, REAL w, REAL h, REAL lean) {
     PointF p[4] = { { x + lean, y }, { x + w + lean, y }, { x + w, y + h }, { x, y + h } }; GP brush;
     if (!GdipCreateSolidFill(OLIVE, &brush)) { GdipFillPolygon2(g, brush, p, 4); GdipDeleteBrush(brush); }
 }
-static void draw_plate(void) {
-    for (int i = 4; i > 0; i--) shape(8, 8, PANEL_W - 16, PANEL_H - 16, 24, 0, 0x16FF2E93, 2 + i * 3.0f);
-    shape(8, 8, PANEL_W - 16, PANEL_H - 16, 24, 0xF0221624, 0xFFD62E80, 5);
-    shape(20, 20, PANEL_W - 40, PANEL_H - 40, 18, 0, 0xFF603E62, 2);
+// A key on the keyboard with what it does
+static REAL key_hint(REAL x, REAL y, const WCHAR *key, const WCHAR *does) {
+    shape(x, y - 19, 38, 38, 8, 0xFF3A2440, 0xFFFF2E93, 3);
+    RectF b = { x, y - 19, 38, 38 }; text(BOLD, 24, WHITE, centred, b, key);
+    words(SEMI, 25, 0xFFE1D7E4, x + 50, y, does);
+    return x + 260;
+}
+static void draw_plate(int tall) {
+    for (int i = 4; i > 0; i--) shape(8, 8, PANEL_W - 16, tall - 16, 24, 0, 0x16FF2E93, 2 + i * 3.0f);
+    shape(8, 8, PANEL_W - 16, tall - 16, 24, 0xF0221624, 0xFFD62E80, 5);
+    shape(20, 20, PANEL_W - 40, tall - 40, 18, 0, 0xFF603E62, 2);
     for (int i = 0; i < 4; i++) slanted(48 + i * 22.0f, 2, 12, 14, 10);
     shape(160, 6, 340, 5, 2, PINK, 0, 0);
-    slanted(PANEL_W - 114, PANEL_H - 18, 56, 14, 10);
+    slanted(PANEL_W - 114, tall - 18, 56, 14, 10);
     disc(47, 55, 7, OLIVE);
     words(BOLD, 38, WHITE, 66, 55, TR(L"KARTE", L"MAP"));
-    RectF b = { 300, 40, 264, 30 }; text(SEMI, 24, 0xFFA58DA3, right, b, L"FC // RADAR");
+    RectF b = { 300, 40, 264, 30 }; text(SEMI, 22, 0xFFA58DA3, right, b, L"FrontschweinCore");
+    if (tall > PANEL_H) {
+        shape(46, 682, PANEL_W - 92, 2, 1, 0xFF603E62, 0, 0);
+        key_hint(key_hint(70, 716, L"G", TR(L"= Denken", L"= Think")), 716, L"H", TR(L"= Treten", L"= Kick"));
+    }
 }
 
 // The ground, straight into the pixels of the page: the view looks up, as in the original
@@ -268,11 +280,12 @@ static DWORD WINAPI map_thread(LPVOID self) {
         BOOL fits = wanted() && !IsIconic(owner) && GetClientRect(owner, &r) && r.right >= 320 && r.bottom >= 240;
         if (fits) {
             int height = r.bottom < r.right * 9 / 16 ? r.bottom : r.right * 9 / 16;
-            size.cx = height * 26 / 100 * setting(SIZE_MAP) / 100; size.cy = size.cx * PANEL_H / PANEL_W;
+            size.cx = height * 26 / 100 * setting(SIZE_MAP) / 100; int tall = PANEL_H + (controls_on() ? KEYS_H : 0);
+            size.cy = size.cx * tall / PANEL_W;
             if (size.cx != page.size.cx || size.cy != page.size.cy) {
                 valid = FALSE;
-                fits = sheet_make(&empty, size, PANEL_W, PANEL_H) && sheet_make(&page, size, PANEL_W, PANEL_H);
-                if (fits) { g = empty.graphics; draw_plate(); GdipFlush(g, 1); } else page.size.cx = 0;
+                fits = sheet_make(&empty, size, PANEL_W, tall) && sheet_make(&page, size, PANEL_W, tall);
+                if (fits) { g = empty.graphics; draw_plate(tall); GdipFlush(g, 1); } else page.size.cx = 0;
             }
         }
         ready = fits;           // from now on the original is not drawn any more
@@ -286,7 +299,7 @@ static DWORD WINAPI map_thread(LPVOID self) {
             sheet_copy(&page, &empty);
             GdipFlush(page.graphics, 1);
             int side = MAP_W * size.cx / PANEL_W;
-            draw_ground(&map, now.turn, page.bits, size.cx, MAP_X * size.cx / PANEL_W, MAP_Y * size.cy / PANEL_H, side);
+            draw_ground(&map, now.turn, page.bits, size.cx, MAP_X * size.cx / PANEL_W, MAP_Y * size.cx / PANEL_W, side);
             g = page.graphics;
             shape(MAP_X, MAP_Y, MAP_W, MAP_W, 16, 0, OLIVE, 3);
             draw_things(&now); draw_legend(&now); GdipFlush(g, 1);

@@ -1,3 +1,16 @@
+# 2.0.0
+
+- Behoben: Auf manchen PCs startete die GOG-Version nicht (kein Fenster, das Spiel blieb im Hintergrund hängen)
+- Neues Hauptmenü und neue Fenster mit Maus: Kampagne, Optionen, Audio, Steuerung, Teamwahl, Schweineauswahl, Mehrspieler, Levelauswahl, Namenseingabe, Beförderung, Ja-Nein-Fragen und die Auswertung nach Mehrspielerkämpfen (im Launcher unter Mods abschaltbar)
+- Mehrspieler: neue Klasse „Sturmkeiler“ (140 LP, zwischen Chirurg und Held) mit eigener Ausrüstung und eigener Figur in Teamfarbe
+- Mehrspieler: alle Ränge bis Held, As und Legende wählbar, mit den Waffen und Lebenspunkten aus der Kampagne
+- Mehrspieler: Kampfkeiler, Held, As und Legende schwimmen ohne Lebensverlust wie in der Kampagne; der Spion jetzt überall
+- Mehrspieler: die Klassen heißen wie in der Kampagne (Frontschwein, Kampfkeiler)
+- Im Kampf: G gedrückt halten lässt das Schwein nachdenken, H lässt es mit dem Fuß scharren
+- Boden im Kampf mit feineren Texturen (abschaltbar in FrontschweinCore.ini, [Grafik] HDBoden=0)
+- Flüssigere Menüs (60 statt 25 Bilder pro Sekunde)
+- „Ein Spieler“ heißt jetzt „Kampagne“
+
 # 1.0.1
 
 Die Version 1.0.0 wurde zurückgezogen. Wer sie installiert hat, lädt diese einmal von Hand herunter und führt das Setup aus.

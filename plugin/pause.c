@@ -125,9 +125,9 @@ static void draw_volume(int i, int value, const PAUSED *p) {
     }
 }
 static void draw_page(const PAUSED *p) {
-    RectF title = { 280, 91, 500, 64 }, tag = { 854, 98, 161, 46 }; const WCHAR *quit = p->campaign ? TR(L"MISSION ABBRECHEN", L"ABORT MISSION") : TR(L"KAMPF ABBRECHEN", L"ABORT BATTLE");
+    RectF title = { 160, 115, 600, 52 }, tag = { 854, 98, 161, 46 }; const WCHAR *quit = p->campaign ? TR(L"MISSION ABBRECHEN", L"ABORT MISSION") : TR(L"KAMPF ABBRECHEN", L"ABORT BATTLE");
     static GP left; if (!left && !GdipCreateStringFormat(0x1000, 0, &left)) GdipSetStringFormatLineAlign(left, 1);
-    text(BOLD, 48, 0xFFF77BB0, left, title, p->asking ? TR(L"ABBRECHEN", L"ABORT") : L"PAUSE");
+    text(BOLD, 42, 0xFFF77BB0, left, title, p->asking ? TR(L"ABBRECHEN", L"ABORT") : L"PAUSE");
     text(SEMI, 28, 0xFFA8648F, centred, tag, p->network ? TR(L"NETZWERK", L"NETWORK") : L"ESC");
     if (p->asking) {
         label(40, ROW_X, 270, ROW_W, 70, FALSE, 0xFF8FA65A, quit);

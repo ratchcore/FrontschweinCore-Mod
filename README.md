@@ -28,8 +28,11 @@ Starte das Spiel immer über den FC Launcher, nicht über die alte Verknüpfung.
 ## Was drin ist
 
 - Start ohne das alte Startfenster, Auflösung bis 2560 x 1440 im randlosen Fenster
+- Neues Hauptmenü und neue Auswahlfenster mit Maus
+- Mehrspieler: neue Klasse „Sturmkeiler“ und alle Ränge bis Legende
+- Feinere Bodentexturen, zur Laufzeit aus den Spieldateien berechnet
 - Neues Inventar, Pausenmenü, Karte, Waffen-, Kraft- und Zeitanzeige, einzeln abschaltbar und in der Größe einstellbar
-- Steuerung mit Tastatur und Maus, FPS-Anzeige
+- Steuerung mit Tastatur und Maus (dazu G: nachdenken, H: scharren), FPS-Anzeige
 
 ## Updates
 

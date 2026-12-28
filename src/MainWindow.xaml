@@ -185,6 +185,7 @@
             <StackPanel>
               <TextBlock Text="{l:T 'MODERNES HUD', 'MODERN HUD'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
               <CheckBox x:Name="InventoryBox" Content="{l:T 'Neues Inventar im Kampf', 'New inventory in battle'}" Click="Inventory_Click"/>
+              <CheckBox x:Name="MenuBox" Content="{l:T 'Neues Hauptmenü und neue Auswahlfenster', 'New main menu and selection screens'}" Click="Menu_Click"/>
               <CheckBox x:Name="PauseBox" Content="{l:T 'Neues Pausenmenü (Esc)', 'New pause menu (Esc)'}" Click="Pause_Click"/>
               <CheckBox x:Name="WeaponBox" Content="{l:T 'Neue Waffenanzeige mit Zielwinkel (oben rechts)', 'New weapon display with aim angle (top right)'}" Click="Weapon_Click"/>
               <CheckBox x:Name="PowerBox" Content="{l:T 'Neue Kraftleiste (unten Mitte)', 'New power bar (bottom centre)'}" Click="Power_Click"/>

@@ -4,6 +4,7 @@
 // nothing, so starting warhogs_.exe directly still shows the dialog. No game file is changed: the one call of
 // DialogBoxParamA is replaced in memory. If anything is not as expected, the original dialog appears.
 #include "hud.h"
+#include "terrain.h"
 
 #define TIMESTAMP   0x3A069F75      // GOG warhogs_.exe
 #define IMAGESIZE   0x15E000
@@ -150,7 +151,8 @@ static const WNDPROC filters[SLOTS] = { filter0, filter1, filter2, filter3, filt
 static void keep_running(HWND h) {
     static int used;
     LONG now = GetWindowLongA(h, GWL_WNDPROC);
-    if (!now || (used && now == (LONG)filters[used - 1]) || used == SLOTS) return;
+    for (int i = 0; i < used; i++) if (now == (LONG)filters[i]) return;
+    if (!now || used == SLOTS) return;
     below[used] = (WNDPROC)now;         // before the switch: the window's own thread can call the filter at once
     SetWindowLongA(h, GWL_WNDPROC, (LONG)filters[used++]);
     note("Spiel laeuft ohne Fokus weiter");
@@ -163,6 +165,10 @@ static BOOL CALLBACK align_window(HWND h, LPARAM param) {
     static int moves, refused;
     char line[120]; DWORD pid, thread; RECT r; MONITORINFO mi; POINT zero = { 0, 0 };
     thread = GetWindowThreadProcessId(h, &pid);
+    // Not our own windows: the menu is as large as the screen, and it took one filter after the other until none was left
+    // for the game, which then stood still as soon as another program got the focus
+    char name[3] = { 0 }; GetClassNameA(h, name, sizeof name);
+    if (name[0] == 'F' && name[1] == 'C') return TRUE;
     if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || IsIconic(h) || !GetWindowRect(h, &r)) return TRUE;
     mi.cbSize = sizeof mi;
     if (!GetMonitorInfoA(MonitorFromPoint(zero, MONITOR_DEFAULTTOPRIMARY), &mi)) return TRUE;
@@ -204,7 +210,7 @@ static void install(HMODULE self) {
     while (n && log_path[n - 1] != '\\') n--;
     lstrcpyA(log_path + n, "FrontschweinCore.log");
     // The launcher moves the old log away. HogsFix restarts the game once, so two starts in one log are normal.
-    note("---- FrontschweinCore 1.0.1 ----");
+    note("---- FrontschweinCore 2.0.0 ----");
     char lang[4];       // not v: it still holds FC_START
     english = GetEnvironmentVariableA("FC_LANG", lang, sizeof lang) == 2 && lang[0] == 'e' && lang[1] == 'n';
     AddVectoredExceptionHandler(1, first_look);
@@ -217,6 +223,7 @@ static void install(HMODULE self) {
         if (t) CloseHandle(t);
     }
     load_settings(self);
+    start_terrain(self);
     if (GetEnvironmentVariableA("FC_MAP", v, sizeof v) == 1 && v[0] == '1') start_map(self);
     n = GetEnvironmentVariableA("FC_OVERLAY", v, 24);
     if (n && n < 24) start_hud(self, v);
@@ -224,6 +231,7 @@ static void install(HMODULE self) {
     if (GetEnvironmentVariableA("FC_PAUSE", v, sizeof v) == 1 && v[0] == '1') start_pause(self);
     n = GetEnvironmentVariableA("FC_GAUGES", v, sizeof v);
     if (n == 1 && v[0] >= '1' && v[0] <= '7') start_gauges(self, v[0] - '0');
+    if (GetEnvironmentVariableA("FC_MENU", v, sizeof v) == 1 && v[0] == '1') start_menu(self);
     fix_texts();
     n = GetEnvironmentVariableA("FC_MOUSE", v, sizeof v);
     s = v;

@@ -143,6 +143,7 @@ namespace FCLauncher
                     FpsShowBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FpsAnzeige", 1) != 0;
                     MapBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueKarte", 1) != 0;
                     InventoryBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuesInventar", 1) != 0;
+                    MenuBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuesMenue", 1) != 0;
                     PauseBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuePause", 1) != 0;
                     WeaponBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueWaffenanzeige", 1) != 0;
                     PowerBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueKraftleiste", 1) != 0;
@@ -263,6 +264,7 @@ namespace FCLauncher
         void Map_Click(object s, RoutedEventArgs e) => SaveOwn("NeueKarte", MapBox);
         void Inventory_Click(object s, RoutedEventArgs e) => SaveOwn("NeuesInventar", InventoryBox);
 
+        void Menu_Click(object s, RoutedEventArgs e) => SaveOwn("NeuesMenue", MenuBox);
         void Pause_Click(object s, RoutedEventArgs e) => SaveOwn("NeuePause", PauseBox);
         void Weapon_Click(object s, RoutedEventArgs e) => SaveOwn("NeueWaffenanzeige", WeaponBox);
         void Power_Click(object s, RoutedEventArgs e) => SaveOwn("NeueKraftleiste", PowerBox);
@@ -418,7 +420,14 @@ namespace FCLauncher
                     f.Set("Fixes", "WinFix", "1"); f.Set("Fixes", "Portable", "1");
                     f.Save();
                 }
+                // HogsFix keeps the menus at 25 pictures a second; an update leaves the player's HogsFix.ini as it is
+                if (f.GetInt("Display", "MenuFPS", 0) == 25)
+                {
+                    f.Set("Display", "MenuFPS", "60");
+                    f.Save();
+                }
                 Log.Collect(game.Dir);
+                if (game.SetWinmmAside()) Log.Write("GOGs winmm.dll in winmm.dll.aus umbenannt");
                 game.InstallPlugin(PluginBytes());
                 new Wqhd(game, DgVoodooDir).Prepare();
                 options.Write(game.LaunchBin);
@@ -434,6 +443,7 @@ namespace FCLauncher
                 start.EnvironmentVariables["FC_OVERLAY"] = window ? VersionTag.Text : "";
                 start.EnvironmentVariables["FC_MAP"] = window ? "1" : "0";
                 start.EnvironmentVariables["FC_INVENTORY"] = window && InventoryBox.IsChecked == true ? "1" : "0";
+                start.EnvironmentVariables["FC_MENU"] = window && MenuBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_PAUSE"] = window && PauseBox.IsChecked == true ? "1" : "0";
                 int gauges = (WeaponBox.IsChecked == true ? 1 : 0) + (PowerBox.IsChecked == true ? 2 : 0) + (ClockBox.IsChecked == true ? 4 : 0);
                 start.EnvironmentVariables["FC_GAUGES"] = (window ? gauges : 0).ToString();
@@ -442,7 +452,7 @@ namespace FCLauncher
                 using (Process.Start(start)) { }
                 startedAt = DateTime.UtcNow;
                 Log.Write($"Spiel gestartet: {VersionTag.Text}, {Environment.OSVersion.Version}, {game.Dir}, {(wqhd ? "WQHD" : options.Resolution.ToString())}, "
-                    + $"Detailstufe {options.Detail}, FPS-Anzeige {FpsShowBox.IsChecked}, Karte {MapBox.IsChecked}, Inventar {start.EnvironmentVariables["FC_INVENTORY"]}, Pausenmenü {start.EnvironmentVariables["FC_PAUSE"]}, Anzeigen {start.EnvironmentVariables["FC_GAUGES"]}, HUD {start.EnvironmentVariables["FC_SCALE"]} %, Maus {start.EnvironmentVariables["FC_MOUSE"]} %, "
+                    + $"Detailstufe {options.Detail}, FPS-Anzeige {FpsShowBox.IsChecked}, Karte {MapBox.IsChecked}, Inventar {start.EnvironmentVariables["FC_INVENTORY"]}, Pausenmenü {start.EnvironmentVariables["FC_PAUSE"]}, Hauptmenü {start.EnvironmentVariables["FC_MENU"]}, Anzeigen {start.EnvironmentVariables["FC_GAUGES"]}, HUD {start.EnvironmentVariables["FC_SCALE"]} %, Maus {start.EnvironmentVariables["FC_MOUSE"]} %, "
                     + $"RivaTuner {GameProcess.RivaTunerRunning()}");
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException || x is System.ComponentModel.Win32Exception)

@@ -96,6 +96,20 @@ namespace FCLauncher
             File.WriteAllBytes(Plugin, plugin);
         }
 
+        // GOG's own winmm.dll (a wrapper for the CD music). HogsFix plays the music itself. On some PCs Windows loads this
+        // file all the same and then never finishes starting the game: no window, one processor core busy.
+        public const string GogWinmmHash = "9aca7d1b2649256970d38ecf346cb90cae3545dd2dc73f63bc1030e1cce4cea4";
+
+        /// <summary>Renames GOG's winmm.dll in this folder to winmm.dll.aus. Any other winmm.dll stays. True if it did.</summary>
+        public bool SetWinmmAside(string hash = GogWinmmHash)
+        {
+            string dll = Path.Combine(Dir, "winmm.dll"), aside = dll + ".aus";
+            if (!Wqhd.IsFile(dll, hash)) return false;
+            if (Wqhd.IsFile(aside, hash)) File.Delete(dll);     // copied again, the saved one is still there
+            else File.Move(dll, aside);
+            return true;
+        }
+
         public List<string> Plugins()
         {
             try { return Directory.GetFiles(Dir, "*.asi").Select(Path.GetFileName).OrderBy(n => n).ToList(); }

@@ -82,6 +82,17 @@ static class Tests
         Is("game without HogsFix must not be startable", g.Verify().All(c => c.Ok), false);
         foreach (var n in new[] { "dinput.dll", "HogsFix.asi", "HogsFix.ini" }) File.WriteAllText(Path.Combine(dir, n), "");
         Is("complete", g.Verify().All(c => c.Ok), true);
+        // GOG's winmm.dll is put aside, recognised by its content
+        string winmm = Path.Combine(dir, "winmm.dll");
+        File.WriteAllText(winmm, "gog");
+        string gog = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(winmm))).ToLowerInvariant();
+        Is("other winmm stays", g.SetWinmmAside(), false);
+        Is("gog winmm set aside", g.SetWinmmAside(gog), true);
+        Is("kept as .aus", !File.Exists(winmm) && File.ReadAllText(winmm + ".aus") == "gog", true);
+        Is("nothing left to do", g.SetWinmmAside(gog), false);
+        File.WriteAllText(winmm, "gog");
+        Is("copied again", g.SetWinmmAside(gog) && !File.Exists(winmm) && File.Exists(winmm + ".aus"), true);
+        File.Delete(winmm + ".aus");
         WriteExe(exe, 0x3A069F76, 0x15E000); Is("other exe", GameFolder.IsKnownExe(exe), false);
         File.WriteAllText(exe, "MZ"); Is("truncated exe", GameFolder.IsKnownExe(exe), false);
 

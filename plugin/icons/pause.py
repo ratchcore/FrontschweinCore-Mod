@@ -8,7 +8,7 @@ BODY = H - HEAD - FOOT
 sw, sh = m.size
 # header: the words are covered with a clean part of it
 clean = m.crop((700, 84, 900, 160))
-m.paste(clean.resize((250, 76)), (288, 84)); m.paste(clean.resize((126, 34)), (1448, 104))
+m.paste(m.crop((700, 120, 1000, 162)), (162, 120)); m.paste(clean.resize((126, 34)), (1448, 104))
 # without the middle and the line above the bottom: rows of the pink lines at the sides, then columns
 body = m.crop((0, HEAD, sw, HEAD + 976)); cut = 976 - BODY
 tall = Image.new('RGB', (sw, H))

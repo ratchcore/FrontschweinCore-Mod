@@ -22,6 +22,8 @@
 #define SOUND       U32(0x51BBD4)   // +0x18 speech on
 #define SET_ALL     0x43DE40        // volume, 0 to 100
 #define SET_EFFECTS 0x43DE90
+#define SET_ANIM    0x471EF0        // thiscall(pig, animation, time, mode: 1 once / 0xFFFF loop, blend)
+#define PLAY_SOUND  0x43A9D0        // thiscall(SOUND, id, volume, pitch, 0, 0, 0, 0, 0, x | height << 16, z)
 #define PLACE       0x4A0B50        // cdecl(camera, position, target): 3 numbers each, x, height, z
 #define PLACE_CALL1 0x4A24FB
 #define PLACE_CALL2 0x4A2263
@@ -30,12 +32,14 @@
 enum { FORWARD, BACK, LEFT, RIGHT, CANCEL, FIRE, JUMP, WEAPONS, LOOK, NOTHING = -1 };
 // G + 0x510
 enum { QUESTION = 0, WAITING = 1, GET_READY = 4, CHOOSE_PIG = 5, TURN_RUNS = 6, PAUSE = 8, WEAPON_MENU = 10, JUMPING = 11 };
-enum { DIK_TAB = 0x0F, DIK_W = 0x11, DIK_A = 0x1E, DIK_S = 0x1F, DIK_D = 0x20, DIK_ALT = 0x38, DIK_SPACE = 0x39, DIK_ALTGR = 0xB8 };
+enum { DIK_TAB = 0x0F, DIK_W = 0x11, DIK_A = 0x1E, DIK_S = 0x1F, DIK_D = 0x20, DIK_G = 0x22, DIK_H = 0x23, DIK_ALT = 0x38, DIK_SPACE = 0x39, DIK_ALTGR = 0xB8 };
 
 typedef void (__attribute__((thiscall)) *CHANGE)(void *, int);
 typedef BYTE (__attribute__((thiscall)) *ASK)(void *);
 typedef void (__attribute__((thiscall)) *SET_VOLUME)(void *, int);
 typedef void (__cdecl *PLACE_CAMERA)(void *, short *, short *);
+typedef void (__attribute__((thiscall)) *ANIMATE)(void *, int, int, int, int);
+typedef void (__attribute__((thiscall)) *PLAY)(void *, int, int, int, int, int, int, int, int, DWORD, DWORD);
 
 // ---- shared by the mouse's thread and the game's ----
 static volatile LONG moved_x, moved_y;      // since the last tick
@@ -134,6 +138,48 @@ static void turn_with_mouse(DWORD game, DWORD player, DWORD pig, DWORD state, in
     if (kind != 3 && kind != 4) U32(pig + 0x344) = limit((int)U32(pig + 0x344), 32);
 }
 
+// ---- G: the pig thinks as long as the key is held. H: it scrapes the ground once. ----
+// Both are animations the game plays by itself for a pig that is left standing; their own sounds come with them.
+// A pig's animation ends after the given number of rounds. Thinking gets two, topped up in every tick while the key is
+// held, so it also ends by itself if this is not called any more.
+enum { STAND = 0x1B, KICK = 0x1C, THINK = 0x38, HMMM = 69, ONCE = 1, ROUNDS = 2 };
+static BOOL can_emote;                  // the game's code is as expected
+static DWORD thinker;                   // the pig that was made to think
+static BOOL thought, kicked;            // for this press of the key it is done
+static void forget_emote(void) { thinker = 0; thought = kicked = FALSE; }
+
+// the animations of a pig that is just standing; walking, jumping, being hit and so on have others
+static BOOL standing(DWORD animation) { return (animation >= 0x1B && animation <= 0x25) || animation == THINK || animation == 0x4B || animation == 0x4C; }
+static void animate(DWORD pig, int animation, int mode) { ((ANIMATE)SET_ANIM)((void *)pig, animation, 0, mode, 1); }
+static void hmmm(DWORD pig) {
+    DWORD body = U32(pig + 0x18);
+    if (!SOUND || !body) return;
+    const float *at = (const float *)(body + 4);       // x, height, z
+    ((PLAY)PLAY_SOUND)((void *)SOUND, HMMM, 50, 100, 0, 0, 0, 0, 0,
+        (WORD)(short)(int)at[0] | (DWORD)(WORD)(short)(int)at[1] << 16, (WORD)(short)(int)at[2]);
+}
+// pig: the one of the person at this computer, or 0; busy: something else is being done with it
+static void emote(DWORD pig, DWORD state, BOOL think, BOOL kick, BOOL busy) {
+    if (!can_emote || state == PAUSE) return;
+    DWORD kind = pig ? U32(pig + 0x2EC) : 0;
+    BOOL may = pig && !busy && state == TURN_RUNS && U8(GAME + 0x320) != 1              // not in a network battle
+        && kind <= 1 && !U32(pig + 0x170)                                               // not in a vehicle or gun
+        && !U8(pig + 0x2FD) && standing(U32(pig + 0x36C));                              // no weapon out
+    // only take back what is still ours: walking or being hit has set its own animation meanwhile
+    if (thinker && (!may || !think || pig != thinker)) {
+        if (U32(thinker + 0x36C) == THINK) animate(thinker, STAND, ONCE);
+        thinker = 0;
+    }
+    if (may && think) {
+        if (U32(pig + 0x36C) != THINK) {
+            animate(pig, THINK, ROUNDS); thinker = pig;
+            if (!thought) { hmmm(pig); thought = TRUE; }
+        } else if (thinker) U32(pig + 0x364) = ROUNDS;
+    } else if (may && !think && kick && !kicked && U32(pig + 0x36C) != KICK) animate(pig, KICK, ONCE);
+    if (!think) thought = FALSE;
+    kicked = kick;
+}
+
 static BYTE __cdecl keys_read(BYTE *keys) {
     static const BYTE moves[][2] = { { DIK_W, FORWARD }, { DIK_S, BACK }, { DIK_A, LEFT }, { DIK_D, RIGHT } };
     static int doing[INPUTS] = { NOTHING, NOTHING, NOTHING, NOTHING }; static BOOL down[INPUTS]; static DWORD last_state; static POINT last;
@@ -151,6 +197,8 @@ static BYTE __cdecl keys_read(BYTE *keys) {
     if (!ok || !here || (U8(game + 0x320) == 1 && (U8(game + 0x43C) || U8(game + 0x43D)))) {
         for (int i = 0; i < INPUTS; i++) { doing[i] = NOTHING; down[i] = TRUE; }        // what is held now does nothing later
         orbiting = FALSE; dragging = -1;
+        // the turn went to somebody else: the pig must not go on thinking. Outside a battle there is no pig any more.
+        if (!MAIN_MENU && game) emote(0, state, FALSE, FALSE, TRUE); else forget_emote();
         return ok;
     }
     DWORD pig = U32(player + 0x10);
@@ -184,6 +232,10 @@ static BYTE __cdecl keys_read(BYTE *keys) {
     const volatile WORD *key = (const volatile WORD *)(player + 0x108);
     for (int i = 0; i < 4; i++) if (walk[i] && key[moves[i][1]] < 256) keys[key[moves[i][1]]] = 0x80;
     for (int i = 0; i < INPUTS; i++) if (doing[i] != NOTHING && key[doing[i]] < 256) keys[key[doing[i]]] = 0x80;
+    BOOL think = keys[DIK_G] & 0x80, kick = keys[DIK_H] & 0x80, busy = FALSE;
+    keys[DIK_G] = keys[DIK_H] = 0;
+    for (int i = FORWARD; i <= LOOK; i++) if (key[i] < 256 && (keys[key[i]] & 0x80)) busy = TRUE;
+    emote(pig, state, think, kick, busy);
     turn_with_mouse(game, player, pig, state, dx, dy);
     return ok;
 }
@@ -242,6 +294,8 @@ static BOOL change_code(void) {
     if (!start) return FALSE;
     CopyMemory(start, keys, 5); start[5] = 0xE9; *(DWORD *)(start + 6) = READ_KEYS + 5 - (DWORD)start - 10;
     read_keys = (BYTE (__cdecl *)(BYTE *))start;
+    static const BYTE animation[] = { 0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0x54, 0x24 }, sound[] = { 0x83, 0xEC, 0x38, 0x53, 0x55, 0x56, 0x8B, 0xF1 };
+    can_emote = same((BYTE *)SET_ANIM, animation, sizeof animation) && same((BYTE *)PLAY_SOUND, sound, sizeof sound);
     write_code(PLACE_CALL1, 0xE8, (DWORD)camera_placed); write_code(PLACE_CALL2, 0xE8, (DWORD)camera_placed);
     write_code(READ_KEYS, 0xE9, (DWORD)keys_read);
     return TRUE;
@@ -282,8 +336,8 @@ static LRESULT CALLBACK mouse_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 static LRESULT CALLBACK pointer_proc(HWND h, UINT m, WPARAM w, LPARAM l) { return m == WM_NCHITTEST ? HTTRANSPARENT : DefWindowProcA(h, m, w, l); }
 
 // The game hides the pointer of Windows, so the weapon menu gets its own
-#define POINTER 40
-static BOOL draw_pointer(HWND h) {
+#define POINTER POINTER_SIZE
+BOOL draw_pointer(HWND h) {
     static const PointF shape[7] = { { 3, 2 }, { 3, 28 }, { 9.5f, 22.5f }, { 14, 32.5f }, { 19, 30.3f }, { 14.6f, 20.6f }, { 23, 20 } };
     BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), POINTER, -POINTER, 1, 32, BI_RGB, 0, 0, 0, 0, 0 }, { { 0, 0, 0, 0 } } };
     ULONG_PTR token; struct { UINT32 version; void *callback; BOOL a, b; } in = { 1, NULL, FALSE, FALSE };

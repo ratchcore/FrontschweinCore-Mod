@@ -26,3 +26,6 @@ void change_setting(int which, int to);                         // and saves it
 void start_map(HMODULE self);                                   // the map of the battle
 
 BOOL controls_on(void);
+#define POINTER_SIZE 40
+BOOL draw_pointer(HWND h);                                      // the arrow into a layered window
+void start_menu(HMODULE self);                                  // main menu and choice of the team

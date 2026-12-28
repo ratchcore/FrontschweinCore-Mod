@@ -21,4 +21,5 @@ G(GdipSetInterpolationMode, GP, int) G(GdipGetImageWidth, GP, UINT *) G(GdipGetI
 G(GdipCreateImageAttributes, GP *) G(GdipSetImageAttributesColorMatrix, GP, int, BOOL, const REAL *, const void *, int) G(GdipDisposeImageAttributes, GP)
 G(GdipSetImageAttributesWrapMode, GP, int, DWORD, BOOL)
 G(GdipCreateStringFormat, INT, WORD, GP *) G(GdipSetStringFormatAlign, GP, int) G(GdipSetStringFormatLineAlign, GP, int)
+G(GdipGraphicsClear, GP, DWORD) G(GdipResetWorldTransform, GP)
 G(GdipTranslateWorldTransform, GP, REAL, REAL, int) G(GdipRotateWorldTransform, GP, REAL, int) G(GdipDrawArc, GP, GP, REAL, REAL, REAL, REAL, REAL, REAL) G(GdipFillPie, GP, GP, REAL, REAL, REAL, REAL, REAL, REAL) G(GdipSetPenStartCap, GP, int) G(GdipSetPenEndCap, GP, int)

@@ -2,6 +2,7 @@
 // outcome to started.txt. Built by fakegame.py.
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <math.h>
 #ifndef PADN
 #define PADN 1000000
@@ -51,10 +52,17 @@ static void menu_frame(int ms) {            // opens after 1 s: first weapon, bl
 }
 // ---- keyboard, pig and camera, "-mouse": a small battle that is played with xdotool (tests/controls.sh) ----
 static DWORD pig[0x400], camera[0x40], settings_keys[0x80]; static FILE *events;
+// G and H: the animations and the sound the game would play
+static void __attribute__((thiscall)) fake_anim(DWORD *p, int animation, int start, int mode, int blend) {
+    p[0x36C / 4] = animation; fprintf(events, "animation %X mode %X\n", animation, mode); fflush(events);
+}
+static void __attribute__((thiscall)) fake_sound(void *s, int id, int volume, int pitch, int a, int b, int c, int d, int e, DWORD xy, DWORD z) {
+    fprintf(events, "sound %d volume %d\n", id, volume); fflush(events);
+}
 static BYTE __cdecl fake_keys(BYTE *keys) {
-    static const BYTE dik[] = { 0x11, 0x1E, 0x1F, 0x20, 0x39, 0x0F, 0x1C, 0x01, 0x38 }, vk[] = { 'W', 'A', 'S', 'D', VK_SPACE, VK_TAB, VK_RETURN, VK_ESCAPE, VK_MENU };
+    static const BYTE dik[] = { 0x11, 0x1E, 0x1F, 0x20, 0x39, 0x0F, 0x1C, 0x01, 0x38, 0x22, 0x23 }, vk[] = { 'W', 'A', 'S', 'D', VK_SPACE, VK_TAB, VK_RETURN, VK_ESCAPE, VK_MENU, 'G', 'H' };
     ZeroMemory(keys, 256);
-    for (int i = 0; i < 9; i++) if (GetAsyncKeyState(vk[i]) & 0x8000) keys[dik[i]] = 0x80;
+    for (int i = 0; i < 11; i++) if (GetAsyncKeyState(vk[i]) & 0x8000) keys[dik[i]] = 0x80;
     return GetForegroundWindow() == w;
 }
 static void __attribute__((thiscall)) fake_turn(DWORD *p, int d) { p[0x174 / 4] = (p[0x174 / 4] - d) & 0xFFF; }
@@ -150,6 +158,10 @@ static void battle_setup(void) {        // the game's first bytes, then undone, 
     code_then(0x46AF30, "\x83\xEC\x08\x53\x56\x8B\xF1\x57\x5F\x5E\x5B\x83\xC4\x08", 14, fake_turn);
     code_then(0x46A7F0, "\x53\x56\x57\x8B\x7C\x24\x10\x32\xDB\x5F\x5E\x5B", 12, fake_aim);
     code_then(0x467A10, "\x53\x56\x8B\xF1\x8B\x0D\x24\x7F\x53\x00\x8B\xCE\x5E\x5B", 14, fake_can);
+    VirtualProtect((void *)0x43A000, 0x1000, PAGE_EXECUTE_READWRITE, &old); VirtualProtect((void *)0x471000, 0x1000, PAGE_EXECUTE_READWRITE, &old);
+    code_then(0x471EF0, "\x8B\x44\x24\x04\x56\x8B\x54\x24\x10\x5E", 10, fake_anim);
+    code_then(0x43A9D0, "\x83\xEC\x38\x53\x55\x56\x8B\xF1\x5E\x5D\x5B\x83\xC4\x38", 14, fake_sound);
+    { static float body[4] = { 0, 100, 200, 300 }; pig[0x18 / 4] = (DWORD)body; } pig[0x2FC / 4] = 0; pig[0x170 / 4] = 0; pig[0x2EC / 4] = 0; pig[0x36C / 4] = 0x1B;
     code_then(0x4A0B50, "\x83\xEC\x28\x55\x56\x8B\x74\x24\x34\x5E\x5D\x83\xC4\x28", 14, fake_place);
     put(0x4A24FB, c1, 5); put(0x4A2263, c2, 5);
     memcpy(settings_keys, player, sizeof player); memcpy((BYTE *)settings_keys + 0x108, keys, 32);
@@ -232,6 +244,104 @@ static void map_tick(void) {
     if (!map_dll) return;
     ((void (__cdecl *)(DWORD))(map_dll + 0x4AE9))(0x0100A0FF); ((void (*)(void))(map_dll + 0x3140))();
 }
+// ---- menu before a battle, "-menu": two pages at the same addresses as in the game, a picture of 640 x 480 ----
+static DWORD *pages, *shade, told[8];       // the game's picture, 32 bit; not static arrays: pad must cover the game's addresses
+static void say(const char *text, int a, int b) { fprintf(events, text, a, b); fputc('\n', events); fflush(events); }
+#define PAGE(i) (pages + (i) * 0x12)
+static void open_page(int i) { P(0x51AAD8) = (DWORD)PAGE(i); P(0x51AADC) = (DWORD)PAGE(i); say("page %d row %d", i, PAGE(i)[3]); }
+static int page_index(void) { return (P(0x51AAD8) - P(0x51AAE0)) / 0x48; }
+static HRESULT WINAPI fake_blt(void *s, RECT *to, void *from, RECT *part, DWORD flags, DWORD *fx) {
+    for (int y = to->top; y < to->bottom; y++) for (int x = to->left; x < to->right; x++) shade[y * 640 + x] = fx[20];
+    if (!told[0]++) say("fill %d %d", to->left, to->top);
+    return 0;
+}
+static HRESULT WINAPI fake_format(void *s, DWORD *f) { f[3] = 32; f[4] = 0xFF0000; f[5] = 0xFF00; f[6] = 0xFF; return 0; }
+static void *surface_table[33]; static void **surface = surface_table;
+static void block(int x0, int y0, int x1, int y1, DWORD c) { for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) shade[y * 640 + x] = c; }
+static void __cdecl fake_figure(void) {     // a pedestal and a "pig"
+    block(110, 370, 210, 400, 0x806040); block(130, 250, 190, 370, 0x60A040); block(125, 190, 195, 260, 0xF0A0B0);
+}
+static void __cdecl fake_frame_menu(void) {
+    block(0, 0, 640, 480, 0x305070);        // the original background
+    ((void (*)(void))0x41847D)();
+    BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), 640, -480, 1, 32, BI_RGB, 0, 0, 0, 0, 0 }, { { 0 } } };
+    RECT r; GetClientRect(w, &r); int width = r.bottom * 4 / 3;
+    HDC dc = GetDC(w); StretchDIBits(dc, (r.right - width) / 2, 0, width, r.bottom, 0, 0, 640, 480, shade, &bi, DIB_RGB_COLORS, SRCCOPY); ReleaseDC(w, dc);
+}
+static void __cdecl fake_input(void) {
+    static BOOL held[5]; static const int vk[5] = { VK_UP, VK_DOWN, VK_RETURN, VK_BACK, 0 };
+    for (int i = 0; i < 4; i++) {
+        BOOL down = GetAsyncKeyState(vk[i]) & 0x8000, edge = down && !held[i]; held[i] = down;
+        if (!edge) continue;
+        DWORD *p = (DWORD *)P(0x51AAD8);
+        if (i < 2) { p[3] = (p[3] + p[0] + (i ? 1 : -1)) % p[0]; say("key row %d of %d", p[3], p[0]); }
+        else if (i == 2) ((void (__cdecl *)(DWORD))0x4183A7)(P(0x51BA54));
+        else ((void (__cdecl *)(void))0x4183BB)();
+    }
+}
+static void __attribute__((thiscall)) fake_moved(DWORD *p, int before, int zero) { say("row %d was %d", p[3], before); }
+static void code_name(BYTE *to, const char *s) { for (; *s; s++) *to++ = *s == ' ' ? 1 : *s - 31; *to = 0; }
+static void fake_team(void) {
+    static const char *const name[8] = { "SIR LLOYD", "006", "ARTI", "HAGGIS", "SISSY", "KONGO", "BEEFY", "SNOUT" };
+    BYTE *team = (BYTE *)0x51F128; DWORD old; VirtualProtect((void *)0x51F000, 0x2000, PAGE_EXECUTE_READWRITE, &old);
+    ZeroMemory(team, 0x2A8); P(0x51C560) = (DWORD)team; *(BYTE *)0x51C568 = 1; P(0x51ABC4) = 0;
+    VirtualProtect((void *)0x4D1000, 0x2000, PAGE_EXECUTE_READWRITE, &old); VirtualProtect((void *)0x51A000, 0x1000, PAGE_EXECUTE_READWRITE, &old); VirtualProtect((void *)0x520000, 0x1000, PAGE_EXECUTE_READWRITE, &old);
+    *(short *)(team + 0x50) = 2; team[0x53] = 0; P(0x4D17F0) = 10; for (int i = 0; i < 24; i++) { *(BYTE *)(0x51AAC0 + i) = 1; } *(BYTE *)0x4D2983 = 1;
+    code_name(team + 0x270, "FISH");
+    for (int i = 0; i < 8; i++) { BYTE *p = team + 0x70 + i * 0x40; p[0] = 1; p[1] = i == 1 ? 2 : i == 3 ? 11 : 0; code_name(p + 0x30, name[i]); }
+}
+static void __cdecl fake_confirm(DWORD argument) {
+    DWORD *p = (DWORD *)P(0x51AAD8); say("confirm page %d row %d", page_index(), p[3]);
+    if (argument != 0x1234) say("wrong argument %d %d", argument, 0);
+    if (page_index() == 1 && p[3] == 1) open_page(16);
+    else if (page_index() == 1) open_page(p[3] == 0 ? 14 : p[3] == 2 ? 2 : 43);
+    else if (page_index() == 14) open_page(3);
+    else if (page_index() == 3) { static BYTE old_name[] = { 4, 8, 16, 0 }; fake_team(); PAGE(12)[0x14 / 4] = -1; P(0x51AAF8) = (DWORD)old_name; *(BYTE *)0x51AAFC = 0; open_page(18); PAGE(18)[3] = 47; }
+    else if (page_index() == 18 && p[3] == 47) open_page(12);
+    else if (page_index() == 18) { BYTE *typed = (BYTE *)0x51A810; *(BYTE *)0x51AAFC = 1; typed[0] = p[3] + 34; typed[1] = 0; }
+    else if (page_index() == 12 && p[3] >= 2) { *(BYTE *)0x51F128 = p[3] - 2; open_page(19); }
+    else if (page_index() == 12) open_page(24);
+    else if (page_index() == 19 && p[3] == 0) open_page(25);
+    else if (page_index() == 25) open_page(12);
+    else if (page_index() == 2 && p[3] == 0) open_page(20);
+    else if (page_index() == 16 && p[3] == 4) {
+        static BYTE text[] = { 44, 51, 54, 1, 0, 0 }; static short offsets[786]; static struct { DWORD a, b, c; } object;
+        object.b = (DWORD)text; object.c = (DWORD)offsets; P(0x51BA54) = (DWORD)&object;
+        P(0x51AB8C) = 0; *(BYTE *)0x5207A9 = 0; *(BYTE *)0x51C568 = 2;
+        for (int i = 0; i < 10; i++) { P(0x4D2B10 + i * 32) = i < 6 ? 720 + i : 719; P(0x4D2B10 + i * 32 + 0x14) = i != 3; }
+        open_page(31);
+    }
+}
+static void __cdecl fake_back(void) { say("back from page %d row %d", page_index(), 0); open_page(page_index() == 19 || page_index() == 24 || page_index() == 25 ? 12 : page_index() == 20 ? 2 : page_index() == 31 ? 16 : 1); }
+static int __cdecl fake_loop(int argument) {
+    MSG msg;
+    for (DWORD t = GetTickCount(); GetTickCount() - t < 60000 && GetFileAttributesA("stop.txt") == INVALID_FILE_ATTRIBUTES; ) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { if (msg.message == WM_SETCURSOR) continue; DispatchMessageA(&msg); }
+        SetCursor(NULL);
+        ((void (*)(void))0x427648)();
+        ((void (*)(void))0x4275F3)();
+        Sleep(30);
+    }
+    return argument + 1;
+}
+static void jump_to(DWORD at, void *to) { BYTE j[5] = { 0xE9 }; *(DWORD *)(j + 1) = (DWORD)to - at - 5; put(at, j, 5); }
+static void call_then_ret(DWORD at, DWORD to) { BYTE c[6] = { 0xE8, 0, 0, 0, 0, 0xC3 }; *(DWORD *)(c + 1) = to - at - 5; put(at, c, 6); }
+static int __attribute__((thiscall)) fake_update(DWORD page, int argument) { return 0; }
+static void front_setup(DWORD *display) {
+    DWORD old; VirtualProtect((void *)0x418000, 0x2000, PAGE_EXECUTE_READWRITE, &old); VirtualProtect((void *)0x427000, 0x7000, PAGE_EXECUTE_READWRITE, &old);
+    VirtualProtect((void *)0x42D000, 0x1000, PAGE_EXECUTE_READWRITE, &old);
+    call_then_ret(0x4272AA, 0x427380); call_then_ret(0x4275F3, 0x418470); call_then_ret(0x427648, 0x418350); call_then_ret(0x41847D, 0x418C50);
+    // confirm takes the caller's argument: push it again, call, drop it
+    put(0x4183A7, "\xFF\x74\x24\x04", 4); call_then_ret(0x4183AB, 0x42BB00); put(0x4183B0, "\x59\xC3", 2); call_then_ret(0x4183BB, 0x42D790);
+    call_then_ret(0x427756, 0x427770); jump_to(0x427770, fake_update);
+    jump_to(0x427380, fake_loop); jump_to(0x418470, fake_frame_menu); jump_to(0x418350, fake_input); jump_to(0x418C50, fake_figure);
+    jump_to(0x427C90, fake_moved); jump_to(0x42BB00, fake_confirm); jump_to(0x42D790, fake_back);
+    surface_table[5] = (void *)fake_blt; surface_table[21] = (void *)fake_format; display[2] = (DWORD)&surface;
+    pages = calloc(52 * 0x12, 4); shade = calloc(640 * 480, 4);
+    P(0x51AAE0) = (DWORD)pages; *(BYTE *)0x512E48 = 1; P(0x51BA54) = 0x1234;
+    static const int rows[][2] = { { 1, 4 }, { 3, 6 }, { 14, 2 }, { 2, 3 }, { 43, 2 }, { 12, 10 }, { 19, 3 }, { 24, 2 }, { 18, 48 }, { 25, 4 }, { 20, 4 }, { 16, 6 }, { 31, 10 } };
+    for (int i = 0; i < 13; i++) { PAGE(rows[i][0])[0] = rows[i][1]; PAGE(rows[i][0])[0x30 / 4] = 1; }
+}
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     static DWORD display[16], set[0x200]; static BYTE modes[4 * 0x7C]; DWORD old; int r = -99;
     static const BYTE code[6] = { 0xFF, 0x15, 0x38, 0x02, 0x55, 0x00 };
@@ -242,6 +352,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     memcpy((void *)0x4812A9, code, 6);
     menu_setup(); battle_setup(); pause_setup(); gauges_setup();
     if (strstr(cmd, "-map") && !strstr(cmd, "-late")) map_setup();
+    if (strstr(cmd, "-menu")) front_setup(display);
     HMODULE h = LoadLibraryA("FrontschweinCore.asi");
     BYTE *site = (BYTE *)0x4812A9;
     // a patched call is executed; the missing dialog template makes the original dialog return -1
@@ -253,6 +364,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     if (strstr(cmd, "-gauges")) {
         SetWindowPos(w, NULL, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), SWP_NOZORDER);
         gauges_scenes(); return 0;
+    }
+    if (strstr(cmd, "-menu")) {
+        events = fopen("events.txt", "w"); SetForegroundWindow(w);
+        SetWindowPos(w, NULL, 0, 0, 1280, 720, SWP_NOZORDER);
+        open_page(1);
+        say("loop returned %d %d", ((int (__cdecl *)(int))0x4272AA)(41), 0);
+        Sleep(1500); fclose(events);
+        return 0;
     }
     if (strstr(cmd, "-mouse")) {
         events = fopen("events.txt", "w"); SetForegroundWindow(w);

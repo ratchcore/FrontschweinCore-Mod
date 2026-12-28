@@ -92,7 +92,7 @@ namespace FCLauncher
             c.Save();
         }
 
-        static bool IsFile(string path, string hash)
+        internal static bool IsFile(string path, string hash)
         {
             if (!File.Exists(path)) return false;
             using (var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
