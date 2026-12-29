@@ -153,6 +153,7 @@ namespace FCLauncher
                     PowerBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueKraftleiste", 1) != 0;
                     ClockBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueZeitanzeige", 1) != 0;
                     ControlsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueSteuerung", 1) != 0;
+                    FreeCamBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FreieKamera", 1) != 0;
                     MouseSlider.Value = OwnValue("MausTempo", 20, 300);
                     MouseText.Text = (int)MouseSlider.Value + " %";
                     ScaleSlider.Value = OwnValue("HudGroesse", 50, 150);
@@ -273,6 +274,7 @@ namespace FCLauncher
         void Weapon_Click(object s, RoutedEventArgs e) => SaveOwn("NeueWaffenanzeige", WeaponBox);
         void Power_Click(object s, RoutedEventArgs e) => SaveOwn("NeueKraftleiste", PowerBox);
         void Clock_Click(object s, RoutedEventArgs e) => SaveOwn("NeueZeitanzeige", ClockBox);
+        void FreeCam_Click(object s, RoutedEventArgs e) => SaveOwn("FreieKamera", FreeCamBox);
         void Controls_Click(object s, RoutedEventArgs e) => SaveOwn("NeueSteuerung", ControlsBox);
 
         // Percentages, 100 = normal
@@ -452,11 +454,12 @@ namespace FCLauncher
                 int gauges = (WeaponBox.IsChecked == true ? 1 : 0) + (PowerBox.IsChecked == true ? 2 : 0) + (ClockBox.IsChecked == true ? 4 : 0);
                 start.EnvironmentVariables["FC_GAUGES"] = (window ? gauges : 0).ToString();
                 start.EnvironmentVariables["FC_SCALE"] = ((int)ScaleSlider.Value).ToString();
+                start.EnvironmentVariables["FC_FREECAM"] = FreeCamBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_MOUSE"] = ControlsBox.IsChecked == true ? ((int)MouseSlider.Value).ToString() : "0";
                 using (Process.Start(start)) { }
                 startedAt = DateTime.UtcNow;
                 Log.Write($"Spiel gestartet: {VersionTag.Text}, {Environment.OSVersion.Version}, {game.Dir}, {(wqhd ? "WQHD" : options.Resolution.ToString())}, "
-                    + $"Detailstufe {options.Detail}, FPS-Anzeige {FpsShowBox.IsChecked}, Karte {MapBox.IsChecked}, Inventar {start.EnvironmentVariables["FC_INVENTORY"]}, Pausenmenü {start.EnvironmentVariables["FC_PAUSE"]}, Hauptmenü {start.EnvironmentVariables["FC_MENU"]}, Anzeigen {start.EnvironmentVariables["FC_GAUGES"]}, HUD {start.EnvironmentVariables["FC_SCALE"]} %, Maus {start.EnvironmentVariables["FC_MOUSE"]} %, "
+                    + $"Detailstufe {options.Detail}, FPS-Anzeige {FpsShowBox.IsChecked}, Karte {MapBox.IsChecked}, Inventar {start.EnvironmentVariables["FC_INVENTORY"]}, Pausenmenü {start.EnvironmentVariables["FC_PAUSE"]}, Hauptmenü {start.EnvironmentVariables["FC_MENU"]}, Anzeigen {start.EnvironmentVariables["FC_GAUGES"]}, HUD {start.EnvironmentVariables["FC_SCALE"]} %, Maus {start.EnvironmentVariables["FC_MOUSE"]} %, freie Kamera {start.EnvironmentVariables["FC_FREECAM"]}, "
                     + $"RivaTuner {GameProcess.RivaTunerRunning()}");
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException || x is System.ComponentModel.Win32Exception)

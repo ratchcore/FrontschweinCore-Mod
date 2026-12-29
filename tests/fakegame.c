@@ -68,7 +68,7 @@ static BYTE __cdecl fake_keys(BYTE *keys) {
 static void __attribute__((thiscall)) fake_turn(DWORD *p, int d) { p[0x174 / 4] = (p[0x174 / 4] - d) & 0xFFF; }
 static void __attribute__((thiscall)) fake_aim(DWORD *p, int d) { short *a = (short *)((BYTE *)p + 0x304); int v = *a + d; *a = v > 0x3FF ? 0x3FF : v < -0x3FF ? -0x3FF : v; }
 static BYTE __attribute__((thiscall)) fake_can(DWORD *p) { return p[0x2F4 / 4] != 0; }
-static short placed[3]; static void __cdecl fake_place(void *c, short *at, short *target) { memcpy(placed, at, 6); }
+static short placed[3]; static BOOL snapped; static void __cdecl fake_place(void *c, short *at, short *target) { memcpy(placed, at, 6); snapped = ((DWORD *)c)[0x60 / 4] && !((BYTE *)c)[0x5C]; }
 static void code_then(DWORD at, const char *code, int n, void *next) { BYTE j[5] = { 0xE9 }; put(at, code, n); *(DWORD *)(j + 1) = (DWORD)next - at - n - 5; put(at + n, j, 5); }
 // ---- pause menu: drawn through the same two calls, texts through the same one ----
 static BYTE sound[0x40]; static DWORD drawn_original; static char said[64];
@@ -191,16 +191,21 @@ static void battle_tick(void) {         // 25 times per second; writes a line wh
         }
     }
     else if (*state == 10) {
-        if ((edge & 0x20) && game_obj[cell * 3 + 2] > 1) { pig[0x2F4 / 4] = game_obj[cell * 3]; *state = 6; game_obj[0x460 / 4] = 0; }
+        if ((edge & 0x20) && game_obj[cell * 3 + 2] > 1) { pig[0x2F4 / 4] = game_obj[cell * 3]; ((BYTE *)pig)[0x2FD] = 1; *state = 6; game_obj[0x460 / 4] = 0; }
         else if (edge & 0x10) { *state = 6; game_obj[0x460 / 4] = 0; }
     }
     double h = pig[0x174 / 4] * 6.283185 / 4096; short target[3] = { 1000, 200, -3000 }, at[3];
     at[0] = 1000 - 1500 * cos(h); at[1] = 900; at[2] = -3000 - 1500 * sin(h);
+    if (snapped) {      // as the game: its place comes from where the camera is, brought to 1500 away in a way that overshoots
+        double x = placed[0] - target[0], y = placed[1] - target[1], z = placed[2] - target[2], flat = sqrt(x * x + z * z), e = sqrt(flat * flat + y * y) - 1500;
+        at[0] = placed[0] - (short)(e * x / flat); at[2] = placed[2] - (short)(e * z / flat); at[1] = placed[1] - (short)(2 * e * sin(atan2(y, flat)));
+    }
     ((void (__cdecl *)(void *, short *, short *))(0x4A2500 + P(0x4A24FC)))(camera, at, target);
     sprintf(line, "state=%lu mask=%lX cell=%d weapon=%lu heading=%lu aim=%d look=%d,%d camera=%d,%d,%d", *state, mask, cell, pig[0x2F4 / 4], pig[0x174 / 4],
             *(short *)((BYTE *)pig + 0x304), *(short *)((BYTE *)camera + 0x78), *(short *)((BYTE *)camera + 0x76), placed[0], placed[1], placed[2]);
     if (*state == 8) sprintf(line + strlen(line), " row=%d asking=%d yes=%d volume=%d effects=%d speech=%d", ((BYTE *)game_obj)[0x475],
             ((BYTE *)game_obj)[0x474], ((BYTE *)game_obj)[0x476], *(WORD *)(sound + 0x14), *(WORD *)(sound + 0x1A), sound[0x18]);
+    if (snapped) strcat(line, " sofort");
     if (strcmp(line, last)) { fprintf(events, "%s\n", line); fflush(events); strcpy(last, line); }
 }
 // ---- map: the call of the drawing in _d3d.dll and the data it draws from, "-map" ----

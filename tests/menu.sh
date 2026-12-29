@@ -1,6 +1,7 @@
 #!/bin/bash
 # The new main menu and team choice in the stand-in for the game, worked with keys and mouse.
 # Pictures: menu1.png main menu, menu2.png teams, menu3.png the original page behind "one player"/"options", menu4.png after the menu.
+# The test battle "Sturmkeiler Gameplay Beta" needs the real game: its pages are not in the stand-in.
 # menu.sh <folder with warhogs_.exe from fakegame.py and FrontschweinCore.asi>. Needs a display (Xvfb 1280x720), wine, xdotool, imagemagick.
 cd "$1" || exit 1
 rm -f events.txt stop.txt FrontschweinCore.log FrontschweinCore.ini menu?.png

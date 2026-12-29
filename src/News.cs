@@ -14,7 +14,7 @@ namespace FCLauncher
     /// </summary>
     public static class News
     {
-        public const string Version = "2.1.0";
+        public const string Version = "2.2.0";
 
         public static string GreetingTitle => Lang.T("Grunz, Kamerad!", "Oink, comrade!");
 
@@ -26,6 +26,16 @@ namespace FCLauncher
 
         public static List<NewsSection> Sections() => new List<NewsSection>
         {
+            Section(Lang.T("NEU IN 2.2: FREIE KAMERA", "NEW IN 2.2: FREE CAMERA"),
+                Lang.T("Die Maus dreht die Kamera um dein Schwein, WASD läuft in Blickrichtung und das Mausrad ändert die Entfernung.",
+                       "The mouse turns the camera around your pig, WASD walks where you look and the wheel changes the distance."),
+                Lang.T("Mit gezogener Waffe zielst du wie gewohnt. Abschaltbar unter „Mods“.",
+                       "With a weapon out you aim as usual. You can switch it off under \"Mods\".")),
+            Section(Lang.T("NEU IN 2.2: STURMKEILER-TESTKAMPF", "NEW IN 2.2: STURMKEILER TEST BATTLE"),
+                Lang.T("Mehrere Spieler mit 2 Spielern und 1 CPU: Unter „Level einrichten“ wartet „Sturmkeiler Gameplay Beta“.",
+                       "Multiplayer with 2 players and 1 CPU: \"Sturmkeiler Gameplay Beta\" waits below \"Level setup\"."),
+                Lang.T("Ein Klick und du stehst auf Schweinerücken. Jedes Team hat Sturmkeiler, Kampfkeiler, Held, Legende und Chirurg.",
+                       "One click and you are in battle. Every team has a Sturmkeiler, Commando, Hero, Legend and Surgeon.")),
             Section(Lang.T("NEU IN 2.1", "NEW IN 2.1"),
                 Lang.T("Der Launcher begrüßt dich jetzt mit dieser Seite. Nach jedem Update steht hier, was sich getan hat.",
                        "The launcher now welcomes you with this page. After every update it tells you what has changed."),

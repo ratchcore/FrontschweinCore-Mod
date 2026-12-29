@@ -43,6 +43,7 @@ typedef void (__attribute__((thiscall)) *PLAY)(void *, int, int, int, int, int, 
 
 // ---- shared by the mouse's thread and the game's ----
 static volatile LONG moved_x, moved_y;      // since the last tick
+static volatile LONG wheel;                 // the same, 120 = one notch away from the player
 static volatile LONG button[2], clicks[2];  // left, right: held now / pressed since the last tick
 static volatile DWORD last_tick;            // no more ticks: no battle
 static volatile LONG menu_open, paused, pause_menu;
@@ -53,6 +54,17 @@ static BOOL orbiting;                       // the right button looks around the
 static float orbit;                         // how far around the pig the camera is moved; 4096 = once around, + = the view turns right
 static float height; static BOOL own_height;        // angle of the camera above the pig that was chosen with the mouse
 static BYTE (__cdecl *read_keys)(BYTE *);
+
+// ---- the free camera (FC_FREECAM=1) ----
+// As in newer games: the mouse moves the camera around the pig, W A S D walk where the camera looks, and the pig turns
+// that way. With a weapon out the pig turns to where the camera looks and both work as before, for aiming.
+static BOOL freecam;                        // switched on
+static BOOL free_now;                       // and in use: a person's pig on foot, nothing in its hands
+static BOOL view_known;                     // view is set, else the camera is still where the game puts it
+static float view;                          // direction the camera looks, like the pig's heading (4096 = once around)
+static float pitch; static BOOL pitch_known;        // angle of the camera above the pig
+static float zoom = 1;                      // distance, compared to the game's own
+static int to_turn;                         // the pig still has to turn this far to the view, after a weapon was taken out
 
 static int limit(int v, int most) { return v > most ? most : v < -most ? -most : v; }
 
@@ -81,7 +93,7 @@ enum { SPACE, TAB, MOUSE_LEFT, MOUSE_RIGHT, INPUTS };
 static int decide(int input, DWORD game, DWORD pig, DWORD state) {
     switch (state) {
     case TURN_RUNS: case JUMPING:
-        if (input == MOUSE_RIGHT && !(pig && U32(pig + 0x2F4))) { orbiting = TRUE; return NOTHING; }
+        if (input == MOUSE_RIGHT && !freecam && !(pig && U32(pig + 0x2F4))) { orbiting = TRUE; return NOTHING; }
         return input == SPACE ? JUMP : input == TAB ? WEAPONS : input == MOUSE_LEFT ? FIRE : LOOK;
     case WEAPON_MENU:
         if (input == MOUSE_LEFT) {
@@ -103,6 +115,63 @@ static int decide(int input, DWORD game, DWORD pig, DWORD state) {
     default:                                // a click must not answer a question or leave the battle
         return input == SPACE ? FIRE : NOTHING;
     }
+}
+
+static float angle_of(float y, float x);
+// + = to the right of the pig
+static int towards(DWORD pig, float heading) { return (((int)U32(pig + 0x174) - (int)heading + 2048) & 0xFFF) - 2048; }
+static void turn_pig(DWORD pig, int by) {
+    if (!by) return;
+    ((CHANGE)TURN)((void *)pig, by);
+    U32(pig + 0x344) = limit((int)U32(pig + 0x344), 32);
+}
+// Returns TRUE while the camera is free; walk: W, S, A, D. They are then not passed on, only "forward" once the pig
+// looks about the right way.
+static BOOL free_look(DWORD game, DWORD pig, DWORD state, const BOOL *walk, BOOL *forward, int dx, int dy) {
+    static DWORD last_pig; static BOOL armed_before, touched, told;
+    DWORD camera = CAMERA, kind = pig ? U32(pig + 0x2EC) : 0;
+    int notches = InterlockedExchange(&wheel, 0);
+    *forward = FALSE;
+    // the camera stays where it is while a menu is open
+    if (pig == last_pig && (state == WEAPON_MENU || state == PAUSE)) return FALSE;
+    // a new turn starts behind the pig
+    if (pig != last_pig || state == WAITING || state == GET_READY) { last_pig = pig; view_known = FALSE; pitch_known = FALSE; to_turn = 0; armed_before = FALSE; touched = FALSE; }
+    BOOL may = freecam && pig && camera && (state == TURN_RUNS || state == JUMPING) && U8(game + 0x320) != 1
+        && U8(game + 0x51A) != 1 && U8(game + 0x51B) != 1 && kind != 3 && kind != 4 && !U32(pig + 0x170) && U32(camera + 0x84) == 4;
+    BOOL armed = pig && U8(pig + 0x2FD) == 1;                  // from the moment a weapon is taken out until it is put away
+    BOOL locked = pig && (kind == 5 || U8(pig + 0x2FC) == 1);  // in the air or busy with the weapon: no turning, no walking
+    if (!may) { free_now = FALSE; if (kind == 3 || kind == 4) view_known = FALSE; return FALSE; }
+    for (; notches >= 120; notches -= 120) zoom *= .85f;
+    for (; notches <= -120; notches += 120) zoom /= .85f;
+    zoom = zoom < .45f ? .45f : zoom > 1.6f ? 1.6f : zoom;
+    if (!view_known) { view = (float)U32(pig + 0x174); view_known = TRUE; armed_before = armed; }
+    // until the mouse or a key is used, the game's camera stays as it is, so it still glides to the next pig
+    if (dx || dy || notches || walk[0] || walk[1] || walk[2] || walk[3]) touched = TRUE;
+    if (!touched) { view = (float)U32(pig + 0x174); pitch_known = FALSE; }
+    if (armed) {
+        if (!armed_before) to_turn = touched ? towards(pig, view) : 0;
+        armed_before = TRUE;
+        free_now = to_turn != 0;                    // the camera waits until the pig has turned into its view
+        if (to_turn) { if (!locked) { int step = limit(to_turn, 512); turn_pig(pig, step); to_turn -= step; } }
+        else view = (float)U32(pig + 0x174);        // then it is behind the pig as usual
+        return FALSE;
+    }
+    armed_before = FALSE; free_now = touched; to_turn = 0;
+    if (touched && !told) { told = TRUE; note("Steuerung: freie Kamera"); }
+    float step = speed * .005f;
+    view -= dx * step;
+    while (view < 0) view += 4096;
+    while (view >= 4096) view -= 4096;
+    pitch += dy * step;
+    int ahead = (walk[0] ? 1 : 0) - (walk[1] ? 1 : 0), right = (walk[3] ? 1 : 0) - (walk[2] ? 1 : 0);
+    if ((ahead || right) && state == TURN_RUNS && !locked) {
+        float wanted = view - angle_of((float)right, (float)ahead) * (4096 / 6.2831853f);
+        int off = towards(pig, wanted), turn = limit(off, 384);
+        turn_pig(pig, turn);
+        off -= turn;
+        *forward = off < 512 && off > -512;
+    }
+    return TRUE;
 }
 
 static void turn_with_mouse(DWORD game, DWORD player, DWORD pig, DWORD state, int dx, int dy) {
@@ -196,7 +265,7 @@ static BYTE __cdecl keys_read(BYTE *keys) {
     if (!MAIN_MENU && game) { last_tick = GetTickCount(); paused = state == PAUSE || state == QUESTION; menu_open = here && state == WEAPON_MENU; pause_menu = here && state == PAUSE; }
     if (!ok || !here || (U8(game + 0x320) == 1 && (U8(game + 0x43C) || U8(game + 0x43D)))) {
         for (int i = 0; i < INPUTS; i++) { doing[i] = NOTHING; down[i] = TRUE; }        // what is held now does nothing later
-        orbiting = FALSE; dragging = -1;
+        orbiting = FALSE; dragging = -1; free_now = FALSE; view_known = FALSE; InterlockedExchange(&wheel, 0);
         // the turn went to somebody else: the pig must not go on thinking. Outside a battle there is no pig any more.
         if (!MAIN_MENU && game) emote(0, state, FALSE, FALSE, TRUE); else forget_emote();
         return ok;
@@ -230,13 +299,15 @@ static BYTE __cdecl keys_read(BYTE *keys) {
     }
     if (state != TURN_RUNS && state != JUMPING) orbiting = FALSE;
     const volatile WORD *key = (const volatile WORD *)(player + 0x108);
-    for (int i = 0; i < 4; i++) if (walk[i] && key[moves[i][1]] < 256) keys[key[moves[i][1]]] = 0x80;
+    BOOL forward, loose = free_look(game, pig, state, walk, &forward, dx, dy);
+    if (loose) { if (forward && key[FORWARD] < 256) keys[key[FORWARD]] = 0x80; }
+    else for (int i = 0; i < 4; i++) if (walk[i] && key[moves[i][1]] < 256) keys[key[moves[i][1]]] = 0x80;
     for (int i = 0; i < INPUTS; i++) if (doing[i] != NOTHING && key[doing[i]] < 256) keys[key[doing[i]]] = 0x80;
     BOOL think = keys[DIK_G] & 0x80, kick = keys[DIK_H] & 0x80, busy = FALSE;
     keys[DIK_G] = keys[DIK_H] = 0;
     for (int i = FORWARD; i <= LOOK; i++) if (key[i] < 256 && (keys[key[i]] & 0x80)) busy = TRUE;
     emote(pig, state, think, kick, busy);
-    turn_with_mouse(game, player, pig, state, dx, dy);
+    if (!loose) turn_with_mouse(game, player, pig, state, dx, dy);
     return ok;
 }
 
@@ -252,6 +323,29 @@ static void __cdecl camera_placed(void *camera, short *at, short *target) {
     BOOL ours = pig && U32((DWORD)camera + 0x54) == pig && !((int (__attribute__((thiscall)) *)(void *))U32(U32(player) + 0x18))((void *)player);
     if (!ours || state == WAITING) { orbit = 0; own_height = FALSE; }
     if (!orbiting) orbit = 0;
+    if (ours && freecam && view_known && free_now) {
+        const float unit = 6.2831853f / 4096;
+        float x = at[0] - target[0], h = at[1] - target[1], z = at[2] - target[2], flat = root(x * x + z * z), reach = root(flat * flat + h * h), s, c;
+        if (!pitch_known && flat > 1) { pitch += angle_of(h, flat) / unit; pitch_known = TRUE; }
+        if (pitch > 850) pitch = 850;
+        if (pitch < -60) pitch = -60;
+        sine(pitch * unit, &s, &c);
+        // The game works out its place from where the camera is, so nothing but the first angle may be taken from it:
+        // otherwise what is set here comes back changed in the next tick and the camera shakes. This is its own distance.
+        reach = (U32((DWORD)camera + 0x94) == 1 ? 3500 : 1500) * zoom;
+        at[1] = whole(target[1] + reach * s);
+        float out = reach * c;
+        sine(view * unit, &s, &c);
+        at[0] = whole(target[0] - out * c);
+        at[2] = whole(target[2] - out * s);
+        // Without this the game moves the camera there softly and in a straight line, which lags behind the mouse and cuts
+        // close past the pig. With +0x60 set and +0x5C clear it takes the place at once.
+        DWORD *now = (DWORD *)((BYTE *)camera + 0x60); BYTE *soft = (BYTE *)camera + 0x5C, old_soft = *soft; DWORD old_now = *now;
+        *now = 1; *soft = 0;
+        ((PLACE_CAMERA)PLACE)(camera, at, target);
+        *now = old_now; *soft = old_soft;
+        return;
+    }
     // The game keeps the angle the camera has at the moment, within its limits. So a chosen angle is set, not added each time,
     // and with a weapon to aim it is simply left to the game again.
     if (ours) {
@@ -324,6 +418,7 @@ static LRESULT CALLBACK mouse_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             USHORT f = in.data.mouse.usButtonFlags;
             reports++;
             if (!(in.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)) { InterlockedExchangeAdd(&moved_x, in.data.mouse.lLastX); InterlockedExchangeAdd(&moved_y, in.data.mouse.lLastY); }
+            if (f & RI_MOUSE_WHEEL) InterlockedExchangeAdd(&wheel, (SHORT)in.data.mouse.usButtonData);
             if (f & RI_MOUSE_LEFT_BUTTON_DOWN) press(0, TRUE);
             if (f & RI_MOUSE_RIGHT_BUTTON_DOWN) press(1, TRUE);
             if (f & RI_MOUSE_LEFT_BUTTON_UP) press(0, FALSE);
@@ -474,6 +569,7 @@ static DWORD WINAPI mouse_thread(LPVOID self) {
 static BOOL started;
 BOOL controls_on(void) { return started; }
 void start_controls(HMODULE self, int percent) {
+    char v[4]; freecam = GetEnvironmentVariableA("FC_FREECAM", v, sizeof v) == 1 && v[0] == '1';
     started = TRUE;
     speed = percent < 20 ? 20 : percent > 300 ? 300 : percent;
     HANDLE t = CreateThread(NULL, 0, mouse_thread, self, 0, NULL);

@@ -4,3 +4,5 @@ enum { STURM_BASE = 4, STURM = 17 };            // STURM: its number in the menu
 BOOL sturm_is(const BYTE *record);              // record of a pig in a team: +1 class, +0x30 name
 void sturm_set(const BYTE *record, BOOL on);
 BOOL sturm_hooks(void);                         // health, weapons and name in battle
+void sturm_test_pig(BYTE *record);              // gives a record of a team the fixed class of its place
+extern BOOL sturm_test;                          // the battle of "Sturmkeiler Gameplay Beta": fixed pigs

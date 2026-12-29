@@ -1,3 +1,8 @@
+# 2.2.0
+
+- Freie Mauskamera im Kampf: Die Maus dreht die Kamera um das Schwein, WASD läuft in Blickrichtung, das Mausrad ändert die Entfernung (im Launcher unter Mods abschaltbar)
+- Mehrspieler: „Sturmkeiler Gameplay Beta“ startet bei 2 Spielern und 1 CPU einen fertigen Testkampf auf Schweinerücken, mit Sturmkeiler, Kampfkeiler, Held, Legende und Chirurg in jedem Team
+
 # 2.1.0
 
 - FC Launcher: neue Startseite „Neuigkeiten“ mit Begrüßung und allem zum letzten Update

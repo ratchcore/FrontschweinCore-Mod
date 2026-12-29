@@ -196,6 +196,8 @@
             <StackPanel>
               <TextBlock Text="{l:T 'STEUERUNG', 'CONTROLS'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
               <CheckBox x:Name="ControlsBox" Content="{l:T 'Neue Steuerung mit Tastatur und Maus', 'New keyboard and mouse controls'}" Click="Controls_Click"/>
+              <CheckBox x:Name="FreeCamBox" Content="{l:T 'Freie Kamera (Testversion)', 'Free camera (test version)'}" Click="FreeCam_Click"/>
+              <TextBlock Style="{StaticResource Dim}" Margin="0,2,0,0" TextWrapping="Wrap" Text="{l:T 'Maus dreht die Kamera um das Schwein, WASD läuft in Blickrichtung, Mausrad ändert die Entfernung.', 'The mouse turns the camera around the pig, WASD walks where you look, the wheel changes the distance.'}"/>
               <Grid Margin="0,10,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="250"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <TextBlock Text="{l:T 'Maus-Empfindlichkeit', 'Mouse sensitivity'}" VerticalAlignment="Center"/>
