@@ -96,6 +96,15 @@ namespace FCLauncher
             File.WriteAllBytes(Plugin, plugin);
         }
 
+        /// <summary>The mod's field music for FrontschweinCore.asi. A file that is there already stays: it may be the player's own.</summary>
+        public void InstallFieldMusic(Stream music)
+        {
+            var file = Path.Combine(Dir, "MUSIC", "Feld.mp3");
+            if (File.Exists(file)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            using (var to = File.Create(file)) music.CopyTo(to);
+        }
+
         // GOG's own winmm.dll (a wrapper for the CD music). HogsFix plays the music itself. On some PCs Windows loads this
         // file all the same and then never finishes starting the game: no window, one processor core busy.
         public const string GogWinmmHash = "9aca7d1b2649256970d38ecf346cb90cae3545dd2dc73f63bc1030e1cce4cea4";

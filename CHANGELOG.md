@@ -2,7 +2,7 @@
 
 - Neuer Teambalken oben im Kampf im Look von FrontschweinCore: Teamfarben, Prozentwerte, das führende Team pulsiert (abschaltbar im Launcher unter Mods, Größe auch im Kampf über Esc)
 - Kampfmusik: Die Musik deines Teams läuft jetzt auch in deinem eigenen Zug und hört beim Schuss auf
-- Feldmusik (freiwillig): Liegt eine eigene Datei MUSIC\Feld.mp3 im Spielordner, läuft sie nach der Teammusik bis zum Schuss oder Zugende. Die Mod bringt keine Musikdatei mit
+- Neue Feldmusik: Sie läuft im eigenen Zug nach der Teammusik bis zum Schuss oder Zugende. Eine eigene Datei MUSIC\Feld.mp3 im Spielordner ersetzt sie
 
 # 2.2.0
 

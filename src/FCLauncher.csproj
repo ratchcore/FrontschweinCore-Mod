@@ -22,5 +22,6 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Resource Include="assets/**/*.ttf;assets/*.png;assets/app.ico" />
     <EmbeddedResource Include="assets/FrontschweinCore.asi" LogicalName="FrontschweinCore.asi" />
+    <EmbeddedResource Include="assets/Feld.mp3" LogicalName="Feld.mp3" />
   </ItemGroup>
 </Project>

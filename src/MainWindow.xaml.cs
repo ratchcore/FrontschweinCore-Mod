@@ -437,6 +437,7 @@ namespace FCLauncher
                 Log.Collect(game.Dir);
                 if (game.SetWinmmAside()) Log.Write("GOGs winmm.dll in winmm.dll.aus umbenannt");
                 game.InstallPlugin(PluginBytes());
+                using (var music = Assembly.GetExecutingAssembly().GetManifestResourceStream("Feld.mp3")) game.InstallFieldMusic(music);
                 new Wqhd(game, DgVoodooDir).Prepare();
                 options.Write(game.LaunchBin);
                 var size = wqhd ? Wqhd.GameSize : options.Resolution;
