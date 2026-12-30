@@ -26,7 +26,7 @@ static BOOL load_fonts(HMODULE self) {
     GdipSetStringFormatAlign(right, 2); GdipSetStringFormatLineAlign(right, 0);
     return TRUE;
 }
-static BOOL load_picture(HMODULE self, int id, GP *to) {
+static __attribute__((unused)) BOOL load_picture(HMODULE self, int id, GP *to) {
     IStream *stream; HGLOBAL mem; DWORD size;
     if (english && FindResourceA(self, MAKEINTRESOURCEA(id + 100), (LPCSTR)RT_RCDATA)) id += 100;     // pictures with words
     const void *data = resource(self, id, &size);
@@ -36,7 +36,7 @@ static BOOL load_picture(HMODULE self, int id, GP *to) {
 }
 
 // Part of a picture (in stored pixels) at a place of the template
-static void put(GP from, REAL sx, REAL sy, REAL sw, REAL sh, REAL x, REAL y, REAL w, REAL h, REAL alpha) {
+static __attribute__((unused)) void put(GP from, REAL sx, REAL sy, REAL sw, REAL sh, REAL x, REAL y, REAL w, REAL h, REAL alpha) {
     static REAL m[25] = { 1, 0, 0, 0, 0,  0, 1, 0, 0, 0,  0, 0, 1, 0, 0,  0, 0, 0, 1, 0,  0, 0, 0, 0, 1 }; GP a;
     if (GdipCreateImageAttributes(&a)) return;
     GdipSetImageAttributesWrapMode(a, 3, 0, FALSE);             // no blending with the transparent outside at the edges
@@ -45,7 +45,7 @@ static void put(GP from, REAL sx, REAL sy, REAL sw, REAL sh, REAL x, REAL y, REA
     GdipDrawImageRectRect(g, from, x, y, w, h, sx, sy, sw, sh, 2, a, NULL, NULL);
     GdipDisposeImageAttributes(a);
 }
-static GP rounded(REAL x, REAL y, REAL w, REAL h, REAL r) {
+static __attribute__((unused)) GP rounded(REAL x, REAL y, REAL w, REAL h, REAL r) {
     GP p = NULL; GdipCreatePath(0, &p);
     GdipAddPathArc(p, x, y, 2 * r, 2 * r, 180, 90); GdipAddPathArc(p, x + w - 2 * r, y, 2 * r, 2 * r, 270, 90);
     GdipAddPathArc(p, x + w - 2 * r, y + h - 2 * r, 2 * r, 2 * r, 0, 90); GdipAddPathArc(p, x, y + h - 2 * r, 2 * r, 2 * r, 90, 90);

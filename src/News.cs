@@ -14,7 +14,7 @@ namespace FCLauncher
     /// </summary>
     public static class News
     {
-        public const string Version = "2.2.0";
+        public const string Version = "2.3.1";
 
         public static string GreetingTitle => Lang.T("Grunz, Kamerad!", "Oink, comrade!");
 
@@ -26,17 +26,27 @@ namespace FCLauncher
 
         public static List<NewsSection> Sections() => new List<NewsSection>
         {
-            Section(Lang.T("NEU IN 2.2: FREIE KAMERA", "NEW IN 2.2: FREE CAMERA"),
+            Section(Lang.T("NEU IN 2.3.1: TEAMBALKEN", "NEW IN 2.3.1: TEAM BAR"),
+                Lang.T("Der Balken oben im Kampf hat einen neuen Look: leuchtende Teamfarben und Prozentwerte, das führende Team pulsiert.",
+                       "The bar at the top of a battle has a new look: glowing team colours and percentages, the leading team pulses."),
+                Lang.T("Abschaltbar unter „Mods“. Die Größe änderst du auch im Kampf über Esc.",
+                       "You can switch it off under \"Mods\". Its size can also be changed in battle with Esc.")),
+            Section(Lang.T("NEU IN 2.3.1: KAMPFMUSIK", "NEW IN 2.3.1: BATTLE MUSIC"),
+                Lang.T("Die Musik deines Teams läuft jetzt auch in deinem eigenen Zug und hört beim Schuss auf.",
+                       "Your team's music now plays in your own turn too and stops when you fire."),
+                Lang.T("Wer mag, legt eine eigene MUSIC\\Feld.mp3 in den Spielordner: Sie läuft danach bis zum Schuss oder Zugende.",
+                       "If you like, put your own MUSIC\\Feld.mp3 into the game folder: it then plays until you fire or the turn ends.")),
+            Section(Lang.T("2.2: FREIE KAMERA", "2.2: FREE CAMERA"),
                 Lang.T("Die Maus dreht die Kamera um dein Schwein, WASD läuft in Blickrichtung und das Mausrad ändert die Entfernung.",
                        "The mouse turns the camera around your pig, WASD walks where you look and the wheel changes the distance."),
                 Lang.T("Mit gezogener Waffe zielst du wie gewohnt. Abschaltbar unter „Mods“.",
                        "With a weapon out you aim as usual. You can switch it off under \"Mods\".")),
-            Section(Lang.T("NEU IN 2.2: STURMKEILER-TESTKAMPF", "NEW IN 2.2: STURMKEILER TEST BATTLE"),
+            Section(Lang.T("2.2: STURMKEILER-TESTKAMPF", "2.2: STURMKEILER TEST BATTLE"),
                 Lang.T("Mehrere Spieler mit 2 Spielern und 1 CPU: Unter „Level einrichten“ wartet „Sturmkeiler Gameplay Beta“.",
                        "Multiplayer with 2 players and 1 CPU: \"Sturmkeiler Gameplay Beta\" waits below \"Level setup\"."),
                 Lang.T("Ein Klick und du stehst auf Schweinerücken. Jedes Team hat Sturmkeiler, Kampfkeiler, Held, Legende und Chirurg.",
                        "One click and you are in battle. Every team has a Sturmkeiler, Commando, Hero, Legend and Surgeon.")),
-            Section(Lang.T("NEU IN 2.1", "NEW IN 2.1"),
+            Section(Lang.T("2.1", "2.1"),
                 Lang.T("Der Launcher begrüßt dich jetzt mit dieser Seite. Nach jedem Update steht hier, was sich getan hat.",
                        "The launcher now welcomes you with this page. After every update it tells you what has changed."),
                 Lang.T("Gespielt wird im neuen Reiter „Spielen“, mit Schnelleinstellungen und dem großen Knopf.",

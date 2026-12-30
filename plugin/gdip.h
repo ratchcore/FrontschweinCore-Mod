@@ -10,7 +10,7 @@ G(GdipScaleWorldTransform, GP, REAL, REAL, int) G(GdipFlush, GP, int) G(GdipSetP
 G(GdipCreateSolidFill, DWORD, GP *) G(GdipDeleteBrush, GP) G(GdipCreatePen1, DWORD, REAL, int, GP *) G(GdipDeletePen, GP) G(GdipSetPenLineJoin, GP, int)
 G(GdipCreateLineBrushI, const POINT *, const POINT *, DWORD, DWORD, int, GP *) G(GdipCreatePen2, GP, REAL, int, GP *)
 G(GdipCreatePath, int, GP *) G(GdipDeletePath, GP) G(GdipAddPathArc, GP, REAL, REAL, REAL, REAL, REAL, REAL) G(GdipClosePathFigure, GP)
-G(GdipDrawPath, GP, GP, GP) G(GdipFillPath, GP, GP, GP) G(GdipDrawLine, GP, GP, REAL, REAL, REAL, REAL) G(GdipDrawCurve, GP, GP, const PointF *, INT)
+G(GdipAddPathLine, GP, REAL, REAL, REAL, REAL) G(GdipDrawPath, GP, GP, GP) G(GdipFillPath, GP, GP, GP) G(GdipDrawLine, GP, GP, REAL, REAL, REAL, REAL) G(GdipDrawCurve, GP, GP, const PointF *, INT)
 G(GdipFillPolygon2, GP, GP, const PointF *, INT) G(GdipFillEllipse, GP, GP, REAL, REAL, REAL, REAL)
 G(GdipNewPrivateFontCollection, GP *) G(GdipPrivateAddMemoryFont, GP, const void *, INT) G(GdipGetFontCollectionFamilyList, GP, INT, GP *, INT *)
 G(GdipCreateFont, GP, REAL, INT, INT, GP *) G(GdipDeleteFont, GP) G(GdipGetCellAscent, GP, INT, UINT16 *) G(GdipGetEmHeight, GP, INT, UINT16 *) G(GdipIsStyleAvailable, GP, INT, BOOL *)

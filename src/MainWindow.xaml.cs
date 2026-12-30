@@ -146,6 +146,7 @@ namespace FCLauncher
                     VolumeText.Text = (int)VolumeSlider.Value + " %";
                     FpsShowBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FpsAnzeige", 1) != 0;
                     MapBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueKarte", 1) != 0;
+                    TeamBarBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuerBalken", 1) != 0;
                     InventoryBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuesInventar", 1) != 0;
                     MenuBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuesMenue", 1) != 0;
                     PauseBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuePause", 1) != 0;
@@ -267,6 +268,7 @@ namespace FCLauncher
 
         void FpsShow_Click(object s, RoutedEventArgs e) => SaveOwn("FpsAnzeige", FpsShowBox);
         void Map_Click(object s, RoutedEventArgs e) => SaveOwn("NeueKarte", MapBox);
+        void TeamBar_Click(object s, RoutedEventArgs e) => SaveOwn("NeuerBalken", TeamBarBox);
         void Inventory_Click(object s, RoutedEventArgs e) => SaveOwn("NeuesInventar", InventoryBox);
 
         void Menu_Click(object s, RoutedEventArgs e) => SaveOwn("NeuesMenue", MenuBox);
@@ -448,6 +450,7 @@ namespace FCLauncher
                 // Started even if switched off: it can be switched on during a battle
                 start.EnvironmentVariables["FC_OVERLAY"] = window ? VersionTag.Text : "";
                 start.EnvironmentVariables["FC_MAP"] = window ? "1" : "0";
+                start.EnvironmentVariables["FC_TEAMBAR"] = window ? "1" : "0";
                 start.EnvironmentVariables["FC_INVENTORY"] = window && InventoryBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_MENU"] = window && MenuBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_PAUSE"] = window && PauseBox.IsChecked == true ? "1" : "0";

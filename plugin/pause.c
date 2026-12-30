@@ -183,10 +183,11 @@ static HWND owner;                  // of the game
 // A window of its own at the right edge, worked with the mouse. It reads the button itself: the game knows no mouse, and
 // for controls.c a click outside of the menu does nothing.
 #define SET_W 560
-#define SET_H 640
-#define SET_ROWS 3
+#define SET_H 804
+#define SET_ROWS 4
 static const struct { const WCHAR *name, *english; int size, show; } set[SET_ROWS] = {
-    { L"NEUES HUD", L"NEW HUD", SIZE_HUD, SHOW_HUD }, { L"KARTE", L"MAP", SIZE_MAP, SHOW_MAP }, { L"FPS-ANZEIGE", L"FPS COUNTER", SIZE_FPS, SHOW_FPS } };
+    { L"NEUES HUD", L"NEW HUD", SIZE_HUD, SHOW_HUD }, { L"KARTE", L"MAP", SIZE_MAP, SHOW_MAP }, { L"FPS-ANZEIGE", L"FPS COUNTER", SIZE_FPS, SHOW_FPS },
+    { L"TEAMBALKEN", L"TEAM BAR", SIZE_BAR, SHOW_BAR } };
 #define SET_Y(i) (108 + (i) * 164)
 #define BAR_LEFT 118
 #define BAR_WIDTH 330
@@ -211,7 +212,7 @@ static void draw_settings(const int *v) {
         wsprintfW(s, L"%d %%", size);
         RectF percent = { BAR_LEFT, y + 62, BAR_WIDTH, 32 }; text(SEMI, 24, 0xFFB4CC78, centred, percent, s);
     }
-    RectF foot = { 28, 600, SET_W - 56, 28 }; text(SEMI, 20, 0xFFA58DA3, centred, foot, TR(L"WIRD SOFORT ÜBERNOMMEN UND GESPEICHERT", L"APPLIED AND SAVED AT ONCE"));
+    RectF foot = { 28, SET_H - 40, SET_W - 56, 28 }; text(SEMI, 20, 0xFFA58DA3, centred, foot, TR(L"WIRD SOFORT ÜBERNOMMEN UND GESPEICHERT", L"APPLIED AND SAVED AT ONCE"));
 }
 // What a click or a held button at this place of the window does
 static void use_settings(REAL x, REAL y, BOOL clicked, int *dragged) {
@@ -249,7 +250,7 @@ static void show_settings(HMODULE self, const RECT *client, BOOL open) {
         valid = FALSE;
     }
     SIZE size; POINT p = { 0, 0 }, at, zero = { 0, 0 };
-    size.cy = client->bottom * 44 / 100; size.cx = size.cy * SET_W / SET_H;
+    size.cy = client->bottom * 55 / 100; size.cx = size.cy * SET_W / SET_H;
     if (size.cx > client->right * 24 / 100) { size.cx = client->right * 24 / 100; size.cy = size.cx * SET_H / SET_W; }
     if (size.cx != page.size.cx || size.cy != page.size.cy) { valid = FALSE; if (!sheet_make(&page, size, SET_W, SET_H)) { page.size.cx = 0; return; } }
     ClientToScreen(owner, &p);

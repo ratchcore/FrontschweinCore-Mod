@@ -376,6 +376,13 @@ static void write_code(DWORD at, BYTE op, DWORD to) {
     VirtualProtect((void *)at, 5, old, &old);
     FlushInstructionCache(GetCurrentProcess(), (void *)at, 5);
 }
+// the music wants the keyboard as the game gets it, mouse buttons included
+static BYTE __cdecl keys_done(BYTE *keys) {
+    BYTE ok = keys_read(keys);
+    music_tick(ok ? keys : NULL);
+    return ok;
+}
+
 static BOOL change_code(void) {
     static const BYTE keys[] = { 0xA1, 0xD0, 0xC1, 0x51, 0x00, 0x56, 0x85, 0xC0 }, turn[] = { 0x83, 0xEC, 0x08, 0x53, 0x56, 0x8B, 0xF1, 0x57 },
         aim[] = { 0x53, 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x10, 0x32 }, can[] = { 0x53, 0x56, 0x8B, 0xF1, 0x8B, 0x0D, 0x24, 0x7F, 0x53, 0x00 },
@@ -391,7 +398,7 @@ static BOOL change_code(void) {
     static const BYTE animation[] = { 0x8B, 0x44, 0x24, 0x04, 0x56, 0x8B, 0x54, 0x24 }, sound[] = { 0x83, 0xEC, 0x38, 0x53, 0x55, 0x56, 0x8B, 0xF1 };
     can_emote = same((BYTE *)SET_ANIM, animation, sizeof animation) && same((BYTE *)PLAY_SOUND, sound, sizeof sound);
     write_code(PLACE_CALL1, 0xE8, (DWORD)camera_placed); write_code(PLACE_CALL2, 0xE8, (DWORD)camera_placed);
-    write_code(READ_KEYS, 0xE9, (DWORD)keys_read);
+    write_code(READ_KEYS, 0xE9, (DWORD)keys_done);
     return TRUE;
 }
 

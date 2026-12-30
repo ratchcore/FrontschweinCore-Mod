@@ -32,6 +32,8 @@ Starte das Spiel immer über den FC Launcher, nicht über die alte Verknüpfung.
 - Mehrspieler: neue Klasse „Sturmkeiler“ und alle Ränge bis Legende
 - Feinere Bodentexturen, zur Laufzeit aus den Spieldateien berechnet
 - Neues Inventar, Pausenmenü, Karte, Waffen-, Kraft- und Zeitanzeige, einzeln abschaltbar und in der Größe einstellbar
+- Neuer Teambalken oben im Kampf
+- Kampfmusik des Teams auch im eigenen Zug, auf Wunsch mit eigener Feldmusik (`MUSIC\Feld.mp3`)
 - Steuerung mit Tastatur und Maus (dazu G: nachdenken, H: scharren), FPS-Anzeige
 
 ## Updates
