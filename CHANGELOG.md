@@ -1,3 +1,10 @@
+# 2.4.0
+
+- Mehrspieler: Remake der Karte Schweinerücken mit neuen Böden und neuem Wasser, weichem Ufer, Licht und Schatten und mehr Bäumen (abschaltbar im Launcher unter Mods, Karten)
+- Neues Visier in der Zielansicht, mit Winkelanzeige (abschaltbar im Launcher unter Mods); die Maus wirkt beim Zielen gedämpfter
+- Letzter Schuss: Kraftleiste und Zielanzeige markieren Kraft und Winkel deines letzten Schusses mit derselben Waffe (abschaltbar)
+- Zeitwarnung: In den letzten 5 Sekunden pulsiert die Zeitanzeige rot (abschaltbar)
+
 # 2.3.1
 
 - Neuer Teambalken oben im Kampf im Look von FrontschweinCore: Teamfarben, Prozentwerte, das führende Team pulsiert (abschaltbar im Launcher unter Mods, Größe auch im Kampf über Esc)

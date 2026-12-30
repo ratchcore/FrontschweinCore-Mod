@@ -14,24 +14,37 @@ namespace FCLauncher
     /// </summary>
     public static class News
     {
-        public const string Version = "2.3.1";
+        public const string Version = "2.4.0";
 
         public static string GreetingTitle => Lang.T("Grunz, Kamerad!", "Oink, comrade!");
 
         public static string Greeting => Lang.T(
             "Schön, dass du wieder im Schlammloch bist. Stell die Stiefel an die Seite und schnapp dir eine Blechtasse, hier kommt der Lagebericht von der Front. "
-            + "Wir haben geschraubt, gehämmert und ein paar Fehler aus dem Schützengraben gejagt. Viel Spaß beim Lesen und noch mehr beim Ballern!",
+            + "Wir haben den Schweinerücken umgegraben, neues Wasser eingelassen und am Zielen geschraubt. Viel Spaß beim Lesen und noch mehr beim Ballern!",
             "Good to have you back in the mud. Park your boots, grab a tin mug, here is the report from the front. "
-            + "We have been wrenching, hammering and chasing a few bugs out of the trenches. Enjoy the read, and enjoy the shooting even more!");
+            + "We have dug up the Ridge, let in fresh water and tinkered with the aiming. Enjoy the read, and enjoy the shooting even more!");
 
         public static List<NewsSection> Sections() => new List<NewsSection>
         {
-            Section(Lang.T("NEU IN 2.3.1: TEAMBALKEN", "NEW IN 2.3.1: TEAM BAR"),
+            Section(Lang.T("NEU IN 2.4: SCHWEINERÜCKEN-REMAKE", "NEW IN 2.4: RIDGE REMAKE"),
+                Lang.T("Die Mehrspielerkarte hat neue Böden und neues Wasser, ein weiches Ufer, Licht und Schatten und mehr Bäume.",
+                       "The multiplayer map has new ground and water, a soft shore, light and shadows and more trees."),
+                Lang.T("Abschaltbar unter „Mods“ bei „Karten“. Deine Spieldateien bleiben unverändert.",
+                       "You can switch it off under \"Mods\", \"Maps\". Your game files stay as they are.")),
+            Section(Lang.T("NEU IN 2.4: ZIELEN", "NEW IN 2.4: AIMING"),
+                Lang.T("Die Zielansicht hat ein neues Visier mit Winkelanzeige. Die Maus wirkt beim Zielen gedämpfter.",
+                       "The aiming view has new sights with an angle readout. The mouse is damped while you aim."),
+                Lang.T("Letzter Schuss: Kraftleiste und Zielanzeige merken sich Kraft und Winkel für dieselbe Waffe.",
+                       "Last shot: the power bar and aim dial remember power and angle for the same weapon.")),
+            Section(Lang.T("NEU IN 2.4: ZEITWARNUNG", "NEW IN 2.4: TIME WARNING"),
+                Lang.T("In den letzten 5 Sekunden pulsiert die Zeitanzeige rot. Alles Neue ist unter „Mods“ abschaltbar.",
+                       "In the last 5 seconds the turn timer pulses red. Everything new can be switched off under \"Mods\".")),
+            Section(Lang.T("2.3.1: TEAMBALKEN", "2.3.1: TEAM BAR"),
                 Lang.T("Der Balken oben im Kampf hat einen neuen Look: leuchtende Teamfarben und Prozentwerte, das führende Team pulsiert.",
                        "The bar at the top of a battle has a new look: glowing team colours and percentages, the leading team pulses."),
                 Lang.T("Abschaltbar unter „Mods“. Die Größe änderst du auch im Kampf über Esc.",
                        "You can switch it off under \"Mods\". Its size can also be changed in battle with Esc.")),
-            Section(Lang.T("NEU IN 2.3.1: KAMPFMUSIK", "NEW IN 2.3.1: BATTLE MUSIC"),
+            Section(Lang.T("2.3.1: KAMPFMUSIK", "2.3.1: BATTLE MUSIC"),
                 Lang.T("Die Musik deines Teams läuft jetzt auch in deinem eigenen Zug und hört beim Schuss auf.",
                        "Your team's music now plays in your own turn too and stops when you fire."),
                 Lang.T("Danach läuft neue Feldmusik bis zum Schuss oder Zugende. Eine eigene MUSIC\\Feld.mp3 im Spielordner ersetzt sie.",

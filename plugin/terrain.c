@@ -7,6 +7,8 @@
 #include "sheet.h"
 #include "skin.h"
 #include "terrain.h"
+#include "remake.h"
+#include "remake_paint.h"
 
 #define U32(a) (*(volatile DWORD *)(a))
 #define UPLOAD_GROUND 0x7530        // afUploadGroundTextures: mov eax, [page count]; sub esp, 0x7C
@@ -39,7 +41,7 @@ static DWORD take(DWORD value, DWORD mask) {                 // the 8 bits at th
 }
 // the page in ordinary memory, as 32 bit pixels. Shores have places to see through, to the water below: the alpha of each
 // pixel is kept in the top byte
-static BOOL read_page(void *surface, DWORD *to) {
+BOOL terrain_read_page(void *surface, DWORD *to) {
     DESC d; ZeroMemory(&d, sizeof d); d.size = sizeof d;
     if (METHOD(surface, 0x64, void *, void *, DESC *, DWORD, HANDLE)(surface, NULL, &d, 0x11, NULL)) return FALSE;     // Lock, wait, to read
     BOOL ok = d.width == 256 && d.height == 256 && d.pixels && (d.format.bits == 32 || d.format.bits == 16);
@@ -211,6 +213,7 @@ static void paint(const DWORD *page, DWORD *big) {
     }
 }
 
+static int plain;                   // the finer ground of every map is on
 static void enhance(void) {
     DWORD count = U32(d3d + GROUND_COUNT), done = 0, start = GetTickCount();
     char text[100];
@@ -221,8 +224,11 @@ static void enhance(void) {
     DWORD *big = page + 256 * 256;
     for (DWORD i = 0; i < count; i++) {
         void **slot = (void **)(d3d + GROUND_PAGES + i * PAGE_BYTES);
-        if (!slot[0] || !slot[1] || !read_page(slot[1], page)) continue;
-        paint(page, big);
+        if (!slot[0] || !slot[1] || !terrain_read_page(slot[1], page)) continue;
+        const unsigned *atlas = remake_ground() ? remake_atlas() : NULL;
+        if (atlas) remake_paint((const unsigned *)page, atlas, i, (unsigned *)big);
+        else if (plain) paint(page, big);
+        else continue;
         void *card = sheet_make(d3d, big);
         if (!card) break;                                                   // no memory left: the rest stays as it is
         if (*(void **)(d3d + CURRENT) == slot[0]) *(void **)(d3d + CURRENT) = NULL;
@@ -268,7 +274,8 @@ void start_terrain(HMODULE self) {
     DWORD n = GetModuleFileNameA(self, path, MAX_PATH);
     while (n && path[n - 1] != '\\') n--;
     lstrcpyA(path + n, "FrontschweinCore.ini");
-    if (!GetPrivateProfileIntA("Grafik", "HDBoden", 1, path)) return;
+    plain = GetPrivateProfileIntA("Grafik", "HDBoden", 1, path) != 0;
+    if (!plain && !remake_on()) return;
     HANDLE t = CreateThread(NULL, 0, wait_for_renderer, NULL, 0, NULL);
     if (t) CloseHandle(t);
 }

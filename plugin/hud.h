@@ -19,11 +19,13 @@ void start_gauges(HMODULE self, int which);                      // sum of 1 wea
 void start_controls(HMODULE self, int percent);                 // keyboard and mouse
 int hud_scale(void);                                            // 50 to 150
 // settings.c: sizes in percent, then what is shown (0 or 1)
-enum { SIZE_HUD, SIZE_MAP, SIZE_FPS, SIZE_BAR, SHOW_HUD, SHOW_MAP, SHOW_FPS, SHOW_BAR, SETTINGS_COUNT };
+enum { SIZE_HUD, SIZE_MAP, SIZE_FPS, SIZE_BAR, SHOW_HUD, SHOW_MAP, SHOW_FPS, SHOW_BAR, WARN_TIME, SHOW_LAST, SHOW_SCOPE, SETTINGS_COUNT };
 void load_settings(HMODULE self);
 int setting(int which);
 void change_setting(int which, int to);                         // and saves it
 void start_map(HMODULE self);                                   // the map of the battle
+void start_scope(HMODULE self);                                 // the sights of a rifle
+void scope_show(BOOL on, int degrees);                          // every tick: looks through them
 void start_teambar(HMODULE self);                               // the health of the teams at the top
 void start_music(void);                                         // the team's tune also in a person's turn
 void music_tick(const BYTE *keys);                                // once per tick, in the game's thread

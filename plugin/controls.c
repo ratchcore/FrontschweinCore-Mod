@@ -28,6 +28,10 @@
 #define PLACE_CALL1 0x4A24FB
 #define PLACE_CALL2 0x4A2263
 
+#define NEEDLE      U32(0x51D394)   // aim - 0x400
+// Modes of the camera while it looks along the weapon
+#define SIGHTS(mode) ((mode) == 0xE || (mode) == 0x11)
+
 // Numbers of the actions in the table of keys at player + 0x108
 enum { FORWARD, BACK, LEFT, RIGHT, CANCEL, FIRE, JUMP, WEAPONS, LOOK, NOTHING = -1 };
 // G + 0x510
@@ -174,10 +178,19 @@ static BOOL free_look(DWORD game, DWORD pig, DWORD state, const BOOL *walk, BOOL
     return TRUE;
 }
 
+#define SLACK 24            // counts of the mouse; a modern one reports hundreds for a centimetre
+static int pull(int *away, int by) {
+    int to = *away + by, move = to > SLACK ? to - SLACK : to < -SLACK ? to + SLACK : 0;
+    *away = to - move;
+    return move;
+}
+
 static void turn_with_mouse(DWORD game, DWORD player, DWORD pig, DWORD state, int dx, int dy) {
     static float rest_x, rest_y;            // parts of a step that are left
+    static float glide_x, glide_y;          // through the sights: movement that is still to come
+    static int slack_x, slack_y;            // and how far the mouse is from where the aim stands
     DWORD camera = CAMERA, kind, mode;
-    if (state != TURN_RUNS || !pig || !camera || U8(game + 0x320) == 1 || U8(game + 0x51A) == 1 || U8(game + 0x51B) == 1) { rest_x = rest_y = 0; return; }
+    if (state != TURN_RUNS || !pig || !camera || U8(game + 0x320) == 1 || U8(game + 0x51A) == 1 || U8(game + 0x51B) == 1) { rest_x = rest_y = glide_x = glide_y = 0; slack_x = slack_y = 0; return; }
     // Nothing here is sent to the other computers of a network game, so the mouse only turns in a battle on this one
     mode = U32(camera + 0x84); kind = U32(pig + 0x2EC);
     float step = speed * .005f;             // 100 %: 8192 steps of the mouse are once around
@@ -188,7 +201,21 @@ static void turn_with_mouse(DWORD game, DWORD player, DWORD pig, DWORD state, in
             if (zoom > 0 && zoom < 0x1000) { step *= (0x1000 - zoom) / 4096.f; if (step < .02f) step = .02f; }
         }
     }
-    rest_x += dx * step; rest_y += dy * step;
+    if (SIGHTS(mode)) {
+        // The view is magnified: a shaking hand would show as a shaking picture. So the aim hangs on the mouse with some
+        // slack: it only follows once the mouse is that far away, and going back and forth within it moves nothing at all.
+        // It is also slower here, and what was moved arrives softly over the next ticks.
+        dx = pull(&slack_x, dx); dy = pull(&slack_y, dy);
+        glide_x += dx * step * .5f; glide_y += dy * step * .5f;
+        float x_now = glide_x * .6f, y_now = glide_y * .6f;
+        if (glide_x < 1 && glide_x > -1) x_now = glide_x;   // no creeping afterwards
+        if (glide_y < 1 && glide_y > -1) y_now = glide_y;
+        glide_x -= x_now; glide_y -= y_now;
+        rest_x += x_now; rest_y += y_now;
+    } else {
+        glide_x = glide_y = 0; slack_x = slack_y = 0;
+        rest_x += dx * step; rest_y += dy * step;
+    }
     int x = (int)rest_x, y = (int)rest_y;
     rest_x -= x; rest_y -= y;
     if (orbiting) { orbit += x; height += y; return; }
@@ -203,8 +230,9 @@ static void turn_with_mouse(DWORD game, DWORD player, DWORD pig, DWORD state, in
     x = limit(x, kind == 3 || kind == 4 ? 32 : 590);
     if (!x) return;
     ((CHANGE)TURN)((void *)pig, x);
-    // This only sets how fast the legs move while turning; a key gives at most 32
-    if (kind != 3 && kind != 4) U32(pig + 0x344) = limit((int)U32(pig + 0x344), 32);
+    // This only sets how fast the legs move while turning; a key gives at most 32. Through the sights the legs stay still:
+    // the view is fixed to the pig and would shake with every start and stop of that animation.
+    if (kind != 3 && kind != 4) U32(pig + 0x344) = SIGHTS(mode) ? 0 : limit((int)U32(pig + 0x344), 32);
 }
 
 // ---- G: the pig thinks as long as the key is held. H: it scrapes the ground once. ----
@@ -249,6 +277,30 @@ static void emote(DWORD pig, DWORD state, BOOL think, BOOL kick, BOOL busy) {
     kicked = kick;
 }
 
+static short seen_at[3], seen_to[3]; static int placings;   // what the game last gave its camera, for the log
+
+static void follow_sights(BOOL person, DWORD pig, DWORD state, int dx, int dy) {
+    static DWORD told_mode, told_weapon; char line[200];
+    DWORD camera = CAMERA, mode = camera ? U32(camera + 0x84) : 0, weapon = pig ? U32(pig + 0x2F4) : 0;
+    if (person && weapon && (mode != told_mode || weapon != told_weapon)) {
+        told_mode = mode; told_weapon = weapon;
+        wsprintfA(line, "Visier: Kamera %u, Waffe %u", mode, weapon); note(line);
+    }
+    BOOL on = person && state == TURN_RUNS && SIGHTS(mode);   // whatever the weapon: machine guns too
+    int turn = 0;
+    if (on) { turn = (int)((NEEDLE + 0x400) & 0xFFF); if (turn >= 0x800) turn -= 0x1000; turn = turn * 360 / 4096; }
+    scope_show(on, limit(turn, 90));
+    // for the search for what still shakes: the mouse and where the aim stands, a limited number of ticks
+    static int lines;
+    if (on && lines < 900) {
+        lines++;
+        wsprintfA(line, "Zielen: t=%u maus=%d,%d blick=%u hoehe=%u kamera=%d,%d n=%d ort=%d,%d,%d ziel=%d,%d,%d", GetTickCount(), dx, dy,
+                  U32(pig + 0x174), NEEDLE, S16(camera + 0x76), S16(camera + 0x78), placings,
+                  seen_at[0], seen_at[1], seen_at[2], seen_to[0], seen_to[1], seen_to[2]);
+        note(line);
+    }
+}
+
 static BYTE __cdecl keys_read(BYTE *keys) {
     static const BYTE moves[][2] = { { DIK_W, FORWARD }, { DIK_S, BACK }, { DIK_A, LEFT }, { DIK_D, RIGHT } };
     static int doing[INPUTS] = { NOTHING, NOTHING, NOTHING, NOTHING }; static BOOL down[INPUTS]; static DWORD last_state; static POINT last;
@@ -268,9 +320,11 @@ static BYTE __cdecl keys_read(BYTE *keys) {
         orbiting = FALSE; dragging = -1; free_now = FALSE; view_known = FALSE; InterlockedExchange(&wheel, 0);
         // the turn went to somebody else: the pig must not go on thinking. Outside a battle there is no pig any more.
         if (!MAIN_MENU && game) emote(0, state, FALSE, FALSE, TRUE); else forget_emote();
+        scope_show(FALSE, 0);
         return ok;
     }
     DWORD pig = U32(player + 0x10);
+    follow_sights(TRUE, pig, state, dx, dy);
     BOOL alt = (keys[DIK_ALT] | keys[DIK_ALTGR]) & 0x80;
     BOOL walk[4];
     now[SPACE] = keys[DIK_SPACE] & 0x80; now[TAB] = !alt && (keys[DIK_TAB] & 0x80);
@@ -366,6 +420,16 @@ static void __cdecl camera_placed(void *camera, short *at, short *target) {
             at[2] = whole(target[2] + (z * c - x * s) * wider);
         }
     } else height = 0;
+    if (ours && SIGHTS(U32((DWORD)camera + 0x84))) {
+        placings++; memcpy(seen_at, at, sizeof seen_at); memcpy(seen_to, target, sizeof seen_to);
+        // The game moves its camera to the new place softly. Turned by the mouse in uneven steps, the view then swims and
+        // trembles, so through the sights it takes the place at once, as the free camera does.
+        DWORD *now = (DWORD *)((BYTE *)camera + 0x60); BYTE *soft = (BYTE *)camera + 0x5C, old_soft = *soft; DWORD old_now = *now;
+        *now = 1; *soft = 0;
+        ((PLACE_CAMERA)PLACE)(camera, at, target);
+        *now = old_now; *soft = old_soft;
+        return;
+    }
     ((PLACE_CAMERA)PLACE)(camera, at, target);
 }
 

@@ -208,6 +208,13 @@
               <TextBlock Text="{l:T 'Waffen anklicken geht mit dem neuen Inventar. Wirkt beim nächsten Spielstart.', 'Clicking weapons needs the new inventory. Applies from the next start.'}" Style="{StaticResource Dim}" Margin="0,4,0,0"/>
             </StackPanel>
           </Border>
+          <Border x:Name="MapSettings" Style="{StaticResource CardBox}" Margin="0,0,0,14">
+            <StackPanel>
+              <TextBlock Text="{l:T 'KARTEN', 'MAPS'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
+              <CheckBox x:Name="RemakeBox" Content="{l:T 'Remake: Schweinerücken (Mehrspieler)', 'Remake: Ridge map (multiplayer)'}" Click="Remake_Click"/>
+              <TextBlock Text="{l:T 'Neue Böden und neues Wasser, Licht und Schatten, mehr Bäume. Die Spieldateien bleiben unverändert.', 'New ground and water, light and shadows, more trees. The game files stay as they are.'}" TextWrapping="Wrap" Style="{StaticResource Dim}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Border>
           <Border x:Name="HudSettings" Style="{StaticResource CardBox}" Margin="0,0,0,14">
             <StackPanel>
               <TextBlock Text="{l:T 'MODERNES HUD', 'MODERN HUD'}" Style="{StaticResource H2}" Margin="0,0,0,8"/>
@@ -217,6 +224,9 @@
               <CheckBox x:Name="WeaponBox" Content="{l:T 'Neue Waffenanzeige mit Zielwinkel (oben rechts)', 'New weapon display with aim angle (top right)'}" Click="Weapon_Click"/>
               <CheckBox x:Name="PowerBox" Content="{l:T 'Neue Kraftleiste (unten Mitte)', 'New power bar (bottom centre)'}" Click="Power_Click"/>
               <CheckBox x:Name="ClockBox" Content="{l:T 'Neue Zeitanzeige (unten rechts)', 'New turn timer (bottom right)'}" Click="Clock_Click"/>
+              <CheckBox x:Name="TimeWarnBox" Content="{l:T 'Zeitwarnung in den letzten 5 Sekunden (mit neuer Zeitanzeige)', 'Time warning in the last 5 seconds (with the new turn timer)'}" Click="TimeWarn_Click" Margin="22,0,0,0"/>
+              <CheckBox x:Name="LastShotBox" Content="{l:T 'Letzten Schuss an Kraft- und Zielanzeige markieren', 'Mark the last shot on power bar and aim display'}" Click="LastShot_Click" Margin="22,0,0,0"/>
+              <CheckBox x:Name="ScopeBox" Content="{l:T 'Neues Visier in der Zielansicht', 'New sights in the aiming view'}" Click="Scope_Click"/>
               <CheckBox x:Name="FpsShowBox" Content="{l:T 'FPS-Anzeige oben links', 'FPS counter top left'}" Click="FpsShow_Click"/>
               <CheckBox x:Name="MapBox" Content="{l:T 'Neue Karte (unten links)', 'New map (bottom left)'}" Click="Map_Click"/>
               <CheckBox x:Name="TeamBarBox" Content="{l:T 'Neuer Teambalken (oben Mitte)', 'New team bar (top centre)'}" Click="TeamBar_Click"/>

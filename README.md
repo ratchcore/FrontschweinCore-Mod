@@ -33,6 +33,10 @@ Starte das Spiel immer über den FC Launcher, nicht über die alte Verknüpfung.
 - Feinere Bodentexturen, zur Laufzeit aus den Spieldateien berechnet
 - Neues Inventar, Pausenmenü, Karte, Waffen-, Kraft- und Zeitanzeige, einzeln abschaltbar und in der Größe einstellbar
 - Neuer Teambalken oben im Kampf
+- Neues Visier in der Zielansicht
+- Mehrspieler: Remake der Karte Schweinerücken (abschaltbar)
+- Letzter Schuss: Kraftleiste und Zielanzeige markieren Kraft und Winkel deines letzten Schusses (abschaltbar)
+- Zeitwarnung: In den letzten 5 Sekunden pulsiert die Zeitanzeige rot (abschaltbar)
 - Kampfmusik des Teams auch im eigenen Zug, danach Feldmusik (ersetzbar durch eine eigene `MUSIC\Feld.mp3`)
 - Steuerung mit Tastatur und Maus (dazu G: nachdenken, H: scharren), FPS-Anzeige
 

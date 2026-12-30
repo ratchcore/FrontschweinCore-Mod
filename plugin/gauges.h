@@ -4,9 +4,11 @@
 #include "names.h"
 
 enum { WEAPON, POWER, CLOCK, GAUGES };
-typedef struct { BOOL on; int weapon, ammo, gauge, aims, angle, field; } WEAPON_VIEW;  // gauge: can be aimed up and down, aims: just now; angle in degrees, up is positive; field: see aim_field
-typedef struct { BOOL on; int permille; } POWER_VIEW;
-typedef struct { BOOL on, running; int seconds, whole; } CLOCK_VIEW;            // whole: at the start of the turn
+#define PULSE 8             // steps of the warning in the last seconds
+#define NO_SHOT 999        // as WEAPON_VIEW.last: no angle to mark
+typedef struct { BOOL on; int weapon, ammo, gauge, aims, angle, field, last; } WEAPON_VIEW;  // gauge: can be aimed up and down, aims: just now; angle in degrees, up is positive; field: see aim_field
+typedef struct { BOOL on; int permille, last; } POWER_VIEW;      // last: power of the last shot, 0 none
+typedef struct { BOOL on, running; int seconds, whole, warn; } CLOCK_VIEW;      // whole: at the start of the turn; warn: 0 no, else the step of the pulse, 1 to PULSE
 typedef struct { WEAPON_VIEW weapon; POWER_VIEW power; CLOCK_VIEW clock; } VIEW;
 
 // the part of each template that is shown, how large its picture is stored, and its width at 2560 x 1440
@@ -83,6 +85,12 @@ static void draw_weapon(const WEAPON_VIEW *v) {
         if (!GdipCreateSolidFill(0xA8B4142C, &brush)) { GdipFillPie(g, brush, 492 - 340, AIM_Y - 340, 680, 680, 180.0f + d, 45); GdipDeleteBrush(brush); }
     }
     if (v->gauge) needle(v->aims ? v->angle : 0);
+    if (v->gauge && v->last != NO_SHOT) {           // the angle of the last shot, at the rim
+        static const PointF mark[3] = { { -292, 0 }, { -352, -30 }, { -352, 30 } }, rim[3] = { { -278, 0 }, { -362, -44 }, { -362, 44 } };
+        GdipTranslateWorldTransform(g, AIM_X, AIM_Y, 0); GdipRotateWorldTransform(g, (REAL)v->last, 0);
+        polygon(0xE0140C16, rim, 3); polygon(0xFF4FE8FF, mark, 3);
+        GdipRotateWorldTransform(g, (REAL)-v->last, 0); GdipTranslateWorldTransform(g, -AIM_X, -AIM_Y, 0);
+    }
     // the hub lies over the needle
     GP hub = rounded(AIM_X - 65, AIM_Y - 65, 130, 130, 65);
     GdipSetClipPath(g, hub, 0);
@@ -132,6 +140,12 @@ static void draw_power(const POWER_VIEW *v) {
         put(picture[CHARGING], 0, 0, 90, 22, 812, 88, 138, 34, 1);
     }
     if (v->permille >= 1000) { disc(1559, 122, 62, 0x30FF2E93); disc(1559, 122, 40, 0x30FF2E93); }
+    if (v->last) {                                  // where the last shot was let go
+        REAL at = BAR_LEFT + BAR_LENGTH * v->last / 1000.0f;
+        PointF down[3] = { { at, 204 }, { at - 20, 168 }, { at + 20, 168 } };
+        stroke(0xE0140C16, 14, at, 200, at, 258); stroke(0xFF4FE8FF, 6, at, 200, at, 258);
+        polygon(0xFF4FE8FF, down, 3);
+    }
     wsprintfW(s, L"%d%%", v->permille / 10);
     shining(38, 0xFFFFC4DC, PINK, 790, 122, 140, 42, s);
     // the needle of the round dial: a quarter past the top when full
@@ -147,7 +161,16 @@ static void draw_clock(const CLOCK_VIEW *v) {
     WCHAR s[4]; BOOL late = v->running && v->seconds <= 5;
     int lamp = !v->running ? 3 : late ? 2 : v->seconds <= 10 ? 1 : 0;
     put(picture[LAMPS], 0, lamp * 56.25f, 153, 56.25f, 440, 10, 340, 125, 1);
-    DWORD colour = late ? 0xFFFF7AB0 : v->running ? 0xFFFFDCEA : 0xFFB49AAE, light = v->running ? PINK : 0xFF7A5A74;
+    // the warning: a red light behind the card and a red frame, once per second
+    int beat = !v->warn ? 0 : v->warn <= PULSE / 2 ? v->warn : PULSE + 1 - v->warn;      // 1 to PULSE / 2 and back
+    if (v->warn) {
+        for (int i = 3; i >= 0; i--) {
+            GP halo = rounded(402.0f - i * 14, 354.0f - i * 14, 426.0f + i * 28, 350.0f + i * 28, 40.0f + i * 14), pen;
+            if (!GdipCreatePen1((DWORD)(beat * (i ? 16 : 60)) << 24 | 0x00FF1E28, i ? 16.0f : 10.0f, 0, &pen)) { GdipDrawPath(g, pen, halo); GdipDeletePen(pen); }
+            GdipDeletePath(halo);
+        }
+    }
+    DWORD colour = v->warn ? (beat > 2 ? 0xFFFF3038 : 0xFFFF8A8E) : late ? 0xFFFF7AB0 : v->running ? 0xFFFFDCEA : 0xFFB49AAE, light = v->warn ? 0xFFFF1E28 : v->running ? PINK : 0xFF7A5A74;
     int shown = v->seconds > 99 ? 99 : v->seconds;
     for (int i = 0; i < 2; i++) {
         REAL left = i ? 640 : 414, middle = i ? 729.5f : 503;

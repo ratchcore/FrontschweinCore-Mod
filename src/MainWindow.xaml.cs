@@ -133,7 +133,7 @@ namespace FCLauncher
                 Select(DetailBox, options.Detail); Select(QuickDetail, options.Detail);
                 QuickRes.IsEnabled = QuickDetail.IsEnabled = game != null;
 
-                ControlSettings.IsEnabled = HudSettings.IsEnabled = GameSettings.IsEnabled = QuickFps.IsEnabled = ini;
+                ControlSettings.IsEnabled = HudSettings.IsEnabled = MapSettings.IsEnabled = GameSettings.IsEnabled = QuickFps.IsEnabled = ini;
                 QuickMode.IsEnabled = ModeBox.IsEnabled = ini && !wqhd;
                 ModeBox.ItemsSource = QuickMode.ItemsSource = wqhd ? WqhdModes : Modes;
                 if (ini)
@@ -144,6 +144,7 @@ namespace FCLauncher
                     Select(FpsBox, f.GetInt("Battle", "FrameHz", 60)); Select(QuickFps, f.GetInt("Battle", "FrameHz", 60));
                     VolumeSlider.Value = f.GetInt("Music", "Volume", 100);
                     VolumeText.Text = (int)VolumeSlider.Value + " %";
+                    RemakeBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "Remake", 1) != 0;
                     FpsShowBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FpsAnzeige", 1) != 0;
                     MapBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueKarte", 1) != 0;
                     TeamBarBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuerBalken", 1) != 0;
@@ -153,6 +154,9 @@ namespace FCLauncher
                     WeaponBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueWaffenanzeige", 1) != 0;
                     PowerBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueKraftleiste", 1) != 0;
                     ClockBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueZeitanzeige", 1) != 0;
+                    TimeWarnBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "ZeitWarnung", 1) != 0;
+                    LastShotBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "LetzterSchuss", 1) != 0;
+                    ScopeBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuesVisier", 1) != 0;
                     ControlsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueSteuerung", 1) != 0;
                     FreeCamBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FreieKamera", 1) != 0;
                     MouseSlider.Value = OwnValue("MausTempo", 20, 300);
@@ -267,6 +271,7 @@ namespace FCLauncher
         }
 
         void FpsShow_Click(object s, RoutedEventArgs e) => SaveOwn("FpsAnzeige", FpsShowBox);
+        void Remake_Click(object s, RoutedEventArgs e) => SaveOwn("Remake", RemakeBox);
         void Map_Click(object s, RoutedEventArgs e) => SaveOwn("NeueKarte", MapBox);
         void TeamBar_Click(object s, RoutedEventArgs e) => SaveOwn("NeuerBalken", TeamBarBox);
         void Inventory_Click(object s, RoutedEventArgs e) => SaveOwn("NeuesInventar", InventoryBox);
@@ -276,6 +281,9 @@ namespace FCLauncher
         void Weapon_Click(object s, RoutedEventArgs e) => SaveOwn("NeueWaffenanzeige", WeaponBox);
         void Power_Click(object s, RoutedEventArgs e) => SaveOwn("NeueKraftleiste", PowerBox);
         void Clock_Click(object s, RoutedEventArgs e) => SaveOwn("NeueZeitanzeige", ClockBox);
+        void TimeWarn_Click(object s, RoutedEventArgs e) => SaveOwn("ZeitWarnung", TimeWarnBox);
+        void LastShot_Click(object s, RoutedEventArgs e) => SaveOwn("LetzterSchuss", LastShotBox);
+        void Scope_Click(object s, RoutedEventArgs e) => SaveOwn("NeuesVisier", ScopeBox);
         void FreeCam_Click(object s, RoutedEventArgs e) => SaveOwn("FreieKamera", FreeCamBox);
         void Controls_Click(object s, RoutedEventArgs e) => SaveOwn("NeueSteuerung", ControlsBox);
 
@@ -450,6 +458,7 @@ namespace FCLauncher
                 bool window = wqhd || new IniFile(game.HogsFixIni).GetInt("Display", "Windowed", 0) != 0;
                 // Started even if switched off: it can be switched on during a battle
                 start.EnvironmentVariables["FC_OVERLAY"] = window ? VersionTag.Text : "";
+                start.EnvironmentVariables["FC_REMAKE"] = RemakeBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_MAP"] = window ? "1" : "0";
                 start.EnvironmentVariables["FC_TEAMBAR"] = window ? "1" : "0";
                 start.EnvironmentVariables["FC_INVENTORY"] = window && InventoryBox.IsChecked == true ? "1" : "0";
@@ -463,7 +472,7 @@ namespace FCLauncher
                 using (Process.Start(start)) { }
                 startedAt = DateTime.UtcNow;
                 Log.Write($"Spiel gestartet: {VersionTag.Text}, {Environment.OSVersion.Version}, {game.Dir}, {(wqhd ? "WQHD" : options.Resolution.ToString())}, "
-                    + $"Detailstufe {options.Detail}, FPS-Anzeige {FpsShowBox.IsChecked}, Karte {MapBox.IsChecked}, Inventar {start.EnvironmentVariables["FC_INVENTORY"]}, Pausenmenü {start.EnvironmentVariables["FC_PAUSE"]}, Hauptmenü {start.EnvironmentVariables["FC_MENU"]}, Anzeigen {start.EnvironmentVariables["FC_GAUGES"]}, HUD {start.EnvironmentVariables["FC_SCALE"]} %, Maus {start.EnvironmentVariables["FC_MOUSE"]} %, freie Kamera {start.EnvironmentVariables["FC_FREECAM"]}, "
+                    + $"Detailstufe {options.Detail}, FPS-Anzeige {FpsShowBox.IsChecked}, Karte {MapBox.IsChecked}, Remake {RemakeBox.IsChecked}, Inventar {start.EnvironmentVariables["FC_INVENTORY"]}, Pausenmenü {start.EnvironmentVariables["FC_PAUSE"]}, Hauptmenü {start.EnvironmentVariables["FC_MENU"]}, Anzeigen {start.EnvironmentVariables["FC_GAUGES"]}, HUD {start.EnvironmentVariables["FC_SCALE"]} %, Maus {start.EnvironmentVariables["FC_MOUSE"]} %, freie Kamera {start.EnvironmentVariables["FC_FREECAM"]}, "
                     + $"RivaTuner {GameProcess.RivaTunerRunning()}");
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException || x is System.ComponentModel.Win32Exception)

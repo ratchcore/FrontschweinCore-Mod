@@ -52,9 +52,49 @@ static void publish(int which, void *to, const void *from, int size) {
     if (differs) SetEvent(changed);
 }
 
+// ---- the last shot of each person ----
+// Aim and power are remembered while they are chosen and become "the last shot" when the retreat begins, which only a shot
+// does. Per player and weapon: at one computer everybody sees their own, and a grenade says nothing about a bazooka.
+#define PLAYERS 8
+static struct { DWORD player; struct { short angle, power; BYTE has_angle; } weapon[65]; } shots[PLAYERS];
+static struct { DWORD player; int weapon, angle, power; BOOL has_angle; } aiming;
+static int held_weapon;                             // as the weapon display knows it
+
+static int slot_of(DWORD player) {
+    static int next;
+    for (int i = 0; i < PLAYERS; i++) if (shots[i].player == player) return i;
+    int i = next++ % PLAYERS;
+    for (DWORD b = 0; b < sizeof shots[i]; b++) ((volatile BYTE *)&shots[i])[b] = 0;
+    shots[i].player = player;
+    return i;
+}
+// Called from every replaced drawing, so it works with any of the displays switched on
+static void follow_shot(BYTE *hud) {
+    static DWORD seen; static BOOL retreating;
+    DWORD game = GAME, player = U32(game + 0x4FC), state = U32(game + 0x510), now = GetTickCount();
+    if (seen && now - seen > 4000) {                // loading or the menu: another battle
+        for (DWORD b = 0; b < sizeof shots; b++) ((volatile BYTE *)shots)[b] = 0;
+        aiming.player = 0;
+    }
+    seen = now;
+    BOOL retreat = state == 6 && U32(game + 0x4F0) && !U8(game + 0x516);
+    if (retreat && !retreating && aiming.player == player && aiming.weapon > 0 && aiming.weapon <= 64) {
+        int i = slot_of(player), w = aiming.weapon;
+        shots[i].weapon[w].angle = (short)aiming.angle; shots[i].weapon[w].has_angle = (BYTE)aiming.has_angle;
+        shots[i].weapon[w].power = (short)aiming.power;
+    }
+    retreating = retreat;
+    if (retreat || !player || ((int (__attribute__((thiscall)) *)(void *))U32(U32(player) + 0x18))((void *)player)) return;    // not a computer's
+    int weapon = U8(hud + 0xCB4) ? (int)U32(hud + 0xCB0) : 0;
+    if (weapon <= 0 || weapon > 64) return;
+    if (aiming.player != player || aiming.weapon != weapon) { aiming.player = player; aiming.weapon = weapon; aiming.power = 0; aiming.has_angle = FALSE; }
+    if (U8(hud + 0xC68)) { DWORD power = U32(game + 0x4E4); if (power) aiming.power = power > 4095 ? 1000 : (int)(power * 1000 / 4095); }
+}
+
 static void __attribute__((thiscall)) weapon_drawn(BYTE *hud) {
     if (!ready[WEAPON] || !GAME) { ((METHOD)calls[WEAPON].target)(hud); return; }
     run_unseen(WEAPON, hud);
+    follow_shot(hud);
     static int weapon; static DWORD seen;           // the game forgets the weapon for a moment when it changes
     WEAPON_VIEW now; DWORD game = GAME, player = U32(game + 0x4FC); int turn;
     ZeroMemory(&now, sizeof now);
@@ -74,6 +114,13 @@ static void __attribute__((thiscall)) weapon_drawn(BYTE *hud) {
         now.angle = now.angle > 90 ? 90 : now.angle < -90 ? -90 : now.angle;
         now.field = (int)U32(hud + 0xC7C);
         if (now.field == 1 && now.angle < 45) now.angle = 45;       // as the needle of the original
+        if (aiming.player == player && aiming.weapon == now.weapon) { aiming.angle = now.angle; aiming.has_angle = TRUE; }
+    }
+    held_weapon = now.weapon;
+    now.last = NO_SHOT;
+    if (setting(SHOW_LAST) && player && now.weapon > 0) {
+        int i = slot_of(player);
+        if (shots[i].weapon[now.weapon].has_angle) now.last = shots[i].weapon[now.weapon].angle;
     }
     publish(WEAPON, &shown.weapon, &now, sizeof now);
 }
@@ -86,8 +133,11 @@ static __attribute__((naked)) void switch_drawn(void) {
 static void __attribute__((thiscall)) power_drawn(BYTE *hud) {
     if (!ready[POWER] || !GAME) { ((METHOD)calls[POWER].target)(hud); return; }
     run_unseen(POWER, hud);
-    POWER_VIEW now; DWORD power = U32(GAME + 0x4E4);
+    follow_shot(hud);
+    POWER_VIEW now; DWORD power = U32(GAME + 0x4E4), player = U32(GAME + 0x4FC);
     ZeroMemory(&now, sizeof now);
+    int weapon = U8(hud + 0xCB4) ? (int)U32(hud + 0xCB0) : held_weapon;
+    if (setting(SHOW_LAST) && player && weapon > 0 && weapon <= 64) now.last = shots[slot_of(player)].weapon[weapon].power;
     now.on = U8(hud + 0xC68) != 0;
     now.permille = power > 4095 ? 1000 : (int)(power * 1000 / 4095);
     publish(POWER, &shown.power, &now, sizeof now);
@@ -95,6 +145,7 @@ static void __attribute__((thiscall)) power_drawn(BYTE *hud) {
 static void __attribute__((thiscall)) clock_drawn(BYTE *hud) {
     if (!ready[CLOCK] || !GAME) { ((METHOD)calls[CLOCK].target)(hud); return; }
     run_unseen(CLOCK, hud);
+    follow_shot(hud);
     CLOCK_VIEW now; DWORD game = GAME, state = U32(game + 0x510); int left = (int)(U32(game + 0x490) - U32(game + 0x4CC));
     BOOL retreat = state == 6 && U32(game + 0x4F0) && !U8(game + 0x516);    // after the shot a shorter time runs; +0x516: not yet
     int whole = (int)U32(retreat ? game + 0x4F0 : game + 0x494);
@@ -104,6 +155,8 @@ static void __attribute__((thiscall)) clock_drawn(BYTE *hud) {
     now.seconds = left > 0 ? (left + 99) / 100 : 0;
     now.whole = (whole + 99) / 100;
     now.running = state > 4 && state != 8 && state != 9 && U8(game + 0x4D8) != 1;
+    // not while retreating: there is no shot left to lose
+    now.warn = setting(WARN_TIME) && now.running && !retreat && now.seconds > 0 && now.seconds <= 5;
     publish(CLOCK, &shown.clock, &now, sizeof now);
 }
 
@@ -200,6 +253,7 @@ static DWORD WINAPI gauges_thread(LPVOID self) {
         CopyMemory(&now, &shown, sizeof now);
         for (int i = 0; i < GAUGES; i++) late[i] = GetTickCount() - last_call[i] > 400;
         LeaveCriticalSection(&lock);
+        if (now.clock.warn) now.clock.warn = 1 + (int)(GetTickCount() % 1000 * PULSE / 1000);
         for (int i = 0; i < GAUGES; i++) if (wanted >> i & 1 && box[i]) show(i, &now, &r, fits, late[i]);
     }
     return 0;

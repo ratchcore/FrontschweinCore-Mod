@@ -5,6 +5,7 @@
 // DialogBoxParamA is replaced in memory. If anything is not as expected, the original dialog appears.
 #include "hud.h"
 #include "terrain.h"
+#include "remake.h"
 
 #define TIMESTAMP   0x3A069F75      // GOG warhogs_.exe
 #define IMAGESIZE   0x15E000
@@ -210,7 +211,7 @@ static void install(HMODULE self) {
     while (n && log_path[n - 1] != '\\') n--;
     lstrcpyA(log_path + n, "FrontschweinCore.log");
     // The launcher moves the old log away. HogsFix restarts the game once, so two starts in one log are normal.
-    note("---- FrontschweinCore 2.3.1 ----");
+    note("---- FrontschweinCore 2.4.0 ----");
     char lang[4];       // not v: it still holds FC_START
     english = GetEnvironmentVariableA("FC_LANG", lang, sizeof lang) == 2 && lang[0] == 'e' && lang[1] == 'n';
     AddVectoredExceptionHandler(1, first_look);
@@ -223,6 +224,7 @@ static void install(HMODULE self) {
         if (t) CloseHandle(t);
     }
     load_settings(self);
+    start_remake(self);
     start_terrain(self);
     if (GetEnvironmentVariableA("FC_MAP", v, sizeof v) == 1 && v[0] == '1') start_map(self);
     if (GetEnvironmentVariableA("FC_TEAMBAR", v, sizeof v) == 1 && v[0] == '1') start_teambar(self);
@@ -236,7 +238,7 @@ static void install(HMODULE self) {
     fix_texts();
     n = GetEnvironmentVariableA("FC_MOUSE", v, sizeof v);
     s = v;
-    if (n && n < 8 && (n = number(&s))) start_controls(self, n);
+    if (n && n < 8 && (n = number(&s))) { start_controls(self, n); start_scope(self); }
     start_music();      // after the controls: with them it shares their place in the tick
     if (!same(site, by_calldll, 6) && !same(site, by_import, 6)) { note("Unerwarteter Code, Startfenster bleibt"); return; }
     if (!VirtualProtect(site, 6, PAGE_EXECUTE_READWRITE, &old)) { note("Startfenster konnte nicht ersetzt werden"); return; }
