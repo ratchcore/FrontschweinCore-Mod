@@ -88,7 +88,11 @@ namespace FCLauncher
             Activated += (s, e) => Reload();    // files may have changed while another window was in front
             UpdateAutoBox.IsChecked = !File.Exists(NoUpdateFile);
             UpdateText.Text = Lang.T("Noch nicht nach Updates gesucht.", "Not checked for updates yet.");
-            Loaded += async (s, e) => { if (UpdateAutoBox.IsChecked == true) await CheckUpdate(false); };
+            Loaded += async (s, e) =>
+            {
+                if (UpdateAutoBox.IsChecked == true) await CheckUpdate(false);
+                if (IsLoaded && Ready && !running) IntroSetup.Run(this, game.Dir);    // new players get it unasked
+            };
         }
 
         // ---- state ----
@@ -159,6 +163,8 @@ namespace FCLauncher
                     ScopeBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeuesVisier", 1) != 0;
                     ControlsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "NeueSteuerung", 1) != 0;
                     FreeCamBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FreieKamera", 1) != 0;
+                    SprintBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "Sprint", 1) != 0;
+                    PigsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Grafik", "NeueSchweine", 1) != 0;
                     MouseSlider.Value = OwnValue("MausTempo", 20, 300);
                     MouseText.Text = (int)MouseSlider.Value + " %";
                     ScaleSlider.Value = OwnValue("HudGroesse", 50, 150);
@@ -304,13 +310,16 @@ namespace FCLauncher
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { Fail(NotSaved, x); }
         }
 
-        void SaveOwn(string key, CheckBox box)
+        void Sprint_Click(object s, RoutedEventArgs e) => SaveOwn("Sprint", SprintBox);
+        void Pigs_Click(object s, RoutedEventArgs e) => SaveOwn("NeueSchweine", PigsBox, "Grafik");
+
+        void SaveOwn(string key, CheckBox box, string section = "Start")
         {
             if (loading || game == null) return;
             try
             {
                 var own = new IniFile(game.OwnIni);
-                own.Set("Start", key, box.IsChecked == true ? "1" : "0");
+                own.Set(section, key, box.IsChecked == true ? "1" : "0");
                 own.Save();
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { Fail(NotSaved, x); }
@@ -427,6 +436,9 @@ namespace FCLauncher
         {
             Reload();
             if (!Ready || running) return;
+            IntroSetup.Run(this, game.Dir);
+            if (!IntroSetup.Ready(game.Dir)) return;      // the intro is part of the mod: play once it is made
+            IntroWindow intro = null;
             try
             {
                 // Both are needed for a safe start: the other windows stay usable, and paths point to this folder
@@ -469,14 +481,20 @@ namespace FCLauncher
                 start.EnvironmentVariables["FC_SCALE"] = ((int)ScaleSlider.Value).ToString();
                 start.EnvironmentVariables["FC_FREECAM"] = FreeCamBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_MOUSE"] = ControlsBox.IsChecked == true ? ((int)MouseSlider.Value).ToString() : "0";
+                // New intro before the game; only if it really ran does the game leave out its own
+                intro = IntroWindow.Play(this);
+                // 1: the game leaves out its intro films, 2: its logo films too
+                start.EnvironmentVariables["FC_INTRO"] = intro == null ? "0" : File.Exists(Path.Combine(IntroWindow.Folder, IntroBuilder.LogoVideo)) ? "2" : "1";
                 using (Process.Start(start)) { }
+                var exe = game.Exe;
+                intro?.HoldUntil(() => GameProcess.HasWindow(exe, wqhd), wqhd);
                 startedAt = DateTime.UtcNow;
                 Log.Write($"Spiel gestartet: {VersionTag.Text}, {Environment.OSVersion.Version}, {game.Dir}, {(wqhd ? "WQHD" : options.Resolution.ToString())}, "
                     + $"Detailstufe {options.Detail}, FPS-Anzeige {FpsShowBox.IsChecked}, Karte {MapBox.IsChecked}, Remake {RemakeBox.IsChecked}, Inventar {start.EnvironmentVariables["FC_INVENTORY"]}, Pausenmenü {start.EnvironmentVariables["FC_PAUSE"]}, Hauptmenü {start.EnvironmentVariables["FC_MENU"]}, Anzeigen {start.EnvironmentVariables["FC_GAUGES"]}, HUD {start.EnvironmentVariables["FC_SCALE"]} %, Maus {start.EnvironmentVariables["FC_MOUSE"]} %, freie Kamera {start.EnvironmentVariables["FC_FREECAM"]}, "
                     + $"RivaTuner {GameProcess.RivaTunerRunning()}");
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException || x is System.ComponentModel.Win32Exception)
-            { Fail(Lang.T("Das Spiel konnte nicht gestartet werden.", "The game could not be started."), x); }
+            { intro?.Close(); Fail(Lang.T("Das Spiel konnte nicht gestartet werden.", "The game could not be started."), x); }
             UpdateStatus();
         }
 

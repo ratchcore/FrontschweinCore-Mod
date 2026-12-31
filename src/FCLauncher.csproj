@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>FCLauncher</AssemblyName>
     <RootNamespace>FCLauncher</RootNamespace>
-    <Version>2.4.0</Version>
+    <Version>3.0.0</Version>
     <Product>FrontschweinCore Launcher</Product>
     <Company>FrontschweinCore (inoffizielles Fanprojekt)</Company>
     <ApplicationIcon>assets/app.ico</ApplicationIcon>
@@ -19,9 +19,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Resource Include="assets/**/*.ttf;assets/*.png;assets/app.ico" />
     <EmbeddedResource Include="assets/FrontschweinCore.asi" LogicalName="FrontschweinCore.asi" />
     <EmbeddedResource Include="assets/Feld.mp3" LogicalName="Feld.mp3" />
+    <EmbeddedResource Include="assets/intro/title-de.webm" LogicalName="title-de.webm" />
+    <EmbeddedResource Include="assets/intro/title-en.webm" LogicalName="title-en.webm" />
+    <EmbeddedResource Include="assets/fonts/Barlow-SemiBold.ttf" LogicalName="intro-font.ttf" />
   </ItemGroup>
 </Project>

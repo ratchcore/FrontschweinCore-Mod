@@ -22,6 +22,7 @@ void *memcpy(void *to, const void *from, size_t n) { void *p = to; __asm__ volat
 
 int english;
 static DWORD width, height, detail;
+static BOOL title_on;       // our start screen is wanted
 static char log_path[MAX_PATH + 32];
 
 void note(const char *text) {
@@ -97,6 +98,7 @@ static INT_PTR CALLBACK start_dialog(HINSTANCE inst, LPCSTR name, HWND parent, D
     char line[160];
     DWORD display = U32(DISPLAY_PTR), settings = U32(SETTINGS), modes, count, i, shown = 0;
     BOOL found = FALSE;
+    if (title_on) hook_title();
     if (display && settings) {
         modes = U32(display + 0x14); count = U32(display + 0x18);
         if (modes && count < 10000)
@@ -201,6 +203,21 @@ static BOOL is_game(void) {
 
 BOOL same(const BYTE *a, const BYTE *b, int n) { while (n--) if (*a++ != *b++) return FALSE; return TRUE; }
 
+// The launcher has already shown the new intro: the game then leaves out its two intro films (FMV 01 and 02) by
+// turning the jne that skips them once a key has ended a film into a jmp. If the launcher has shown the two logo
+// films as well (all), it jumps over the whole run of films from its first instruction, a push.
+static void skip_old_intro(BOOL all) {
+    static const BYTE jne[2] = { 0x75, 0x23 }, push[2] = { 0x68, 0x00 };
+    BYTE *jump = (BYTE *)(all ? 0x47DF20 : 0x47DF70);
+    DWORD old;
+    if (!same(jump, all ? push : jne, 2)) { note("Intro: unerwarteter Code, altes Intro bleibt"); return; }
+    if (!VirtualProtect(jump, 2, PAGE_EXECUTE_READWRITE, &old)) return;
+    if (all) { jump[1] = 0x73; }        // to 0x47DF95, where the run of films ends
+    jump[0] = 0xEB;
+    VirtualProtect(jump, 2, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), jump, 2);
+}
+
 static void install(HMODULE self) {
     static const BYTE by_calldll[6] = { 0xFF, 0x15, 0x38, 0x02, 0x55, 0x00 }, by_import[6] = { 0xFF, 0x15, 0x5C, 0xF5, 0x54, 0x00 };
     char v[64]; const char *s = v; DWORD n = GetEnvironmentVariableA("FC_START", v, sizeof v), old;
@@ -211,7 +228,7 @@ static void install(HMODULE self) {
     while (n && log_path[n - 1] != '\\') n--;
     lstrcpyA(log_path + n, "FrontschweinCore.log");
     // The launcher moves the old log away. HogsFix restarts the game once, so two starts in one log are normal.
-    note("---- FrontschweinCore 2.4.0 ----");
+    note("---- FrontschweinCore 3.0.0 ----");
     char lang[4];       // not v: it still holds FC_START
     english = GetEnvironmentVariableA("FC_LANG", lang, sizeof lang) == 2 && lang[0] == 'e' && lang[1] == 'n';
     AddVectoredExceptionHandler(1, first_look);
@@ -234,8 +251,9 @@ static void install(HMODULE self) {
     if (GetEnvironmentVariableA("FC_PAUSE", v, sizeof v) == 1 && v[0] == '1') start_pause(self);
     n = GetEnvironmentVariableA("FC_GAUGES", v, sizeof v);
     if (n == 1 && v[0] >= '1' && v[0] <= '7') start_gauges(self, v[0] - '0');
-    if (GetEnvironmentVariableA("FC_MENU", v, sizeof v) == 1 && v[0] == '1') start_menu(self);
+    if (GetEnvironmentVariableA("FC_MENU", v, sizeof v) == 1 && v[0] == '1') { start_menu(self); start_title(self); title_on = TRUE; }
     fix_texts();
+    if (GetEnvironmentVariableA("FC_INTRO", v, sizeof v) == 1 && (v[0] == '1' || v[0] == '2')) skip_old_intro(v[0] == '2');
     n = GetEnvironmentVariableA("FC_MOUSE", v, sizeof v);
     s = v;
     if (n && n < 8 && (n = number(&s))) { start_controls(self, n); start_scope(self); }

@@ -4,7 +4,7 @@
 
 static char ini[MAX_PATH + 32];
 static volatile LONG value[SETTINGS_COUNT];
-static const char *const key[SETTINGS_COUNT] = { "HudGroesse", "KartenGroesse", "FpsGroesse", "BalkenGroesse", "NeuesHud", "NeueKarte", "FpsAnzeige", "NeuerBalken", "ZeitWarnung", "LetzterSchuss", "NeuesVisier" };
+static const char *const key[SETTINGS_COUNT] = { "HudGroesse", "KartenGroesse", "FpsGroesse", "BalkenGroesse", "NeuesHud", "NeueKarte", "FpsAnzeige", "NeuerBalken", "ZeitWarnung", "LetzterSchuss", "NeuesVisier", "Sprint" };
 
 static int size_of(int v) { return v < 50 ? 50 : v > 150 ? 150 : v; }
 

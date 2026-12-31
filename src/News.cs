@@ -14,29 +14,44 @@ namespace FCLauncher
     /// </summary>
     public static class News
     {
-        public const string Version = "2.4.0";
+        public const string Version = "3.0.0";
 
         public static string GreetingTitle => Lang.T("Grunz, Kamerad!", "Oink, comrade!");
 
         public static string Greeting => Lang.T(
             "Schön, dass du wieder im Schlammloch bist. Stell die Stiefel an die Seite und schnapp dir eine Blechtasse, hier kommt der Lagebericht von der Front. "
-            + "Wir haben den Schweinerücken umgegraben, neues Wasser eingelassen und am Zielen geschraubt. Viel Spaß beim Lesen und noch mehr beim Ballern!",
+            + "Version 3.0 ist da: neues Intro, neuer Startbildschirm, neu eingekleidete Schweine und endlich Beine zum Rennen. Viel Spaß beim Lesen und noch mehr beim Ballern!",
             "Good to have you back in the mud. Park your boots, grab a tin mug, here is the report from the front. "
-            + "We have dug up the Ridge, let in fresh water and tinkered with the aiming. Enjoy the read, and enjoy the shooting even more!");
+            + "Version 3.0 is here: a new intro, a new start screen, freshly dressed pigs and at last some legs for running. Enjoy the read, and enjoy the shooting even more!");
 
         public static List<NewsSection> Sections() => new List<NewsSection>
         {
-            Section(Lang.T("NEU IN 2.4: SCHWEINERÜCKEN-REMAKE", "NEW IN 2.4: RIDGE REMAKE"),
+            Section(Lang.T("NEU IN 3.0: INTRO UND STARTBILDSCHIRM", "NEW IN 3.0: INTRO AND START SCREEN"),
+                Lang.T("Das Intro und die Logos laufen in moderner Optik. Der Launcher erzeugt sie einmalig aus deinem eigenen Spiel.",
+                       "The intro and logos play with a modern look. The launcher creates them once from your own game."),
+                Lang.T("Statt des alten Titelbilds begrüßt dich ein neuer Startbildschirm.",
+                       "A new start screen replaces the old title picture.")),
+            Section(Lang.T("NEU IN 3.0: DIE SCHWEINE", "NEW IN 3.0: THE PIGS"),
+                Lang.T("Alle neun Klassen haben einen neuen Look mit eigenem Outfit in Teamfarbe. Augen und Mimik bleiben.",
+                       "All nine classes have a new look with their own outfit in team colours. Eyes and faces stay as they were."),
+                Lang.T("Auch die Bombenkiste ist neu. Den Schweine-Look schaltest du unter „Mods“ ab.",
+                       "The bomb crate is new too. You can switch off the pig look under \"Mods\".")),
+            Section(Lang.T("NEU IN 3.0: SPRINTEN", "NEW IN 3.0: SPRINTING"),
+                Lang.T("Halte Shift beim Laufen. Die Ausdauerleiste über der Karte zeigt, wie lange du noch kannst.",
+                       "Hold Shift while walking. The stamina bar above the map shows how long you can keep going."),
+                Lang.T("Braucht die neue Steuerung, nicht im Netzspiel. Abschaltbar unter „Mods“.",
+                       "Needs the new controls, not in network games. You can switch it off under \"Mods\".")),
+            Section(Lang.T("2.4: SCHWEINERÜCKEN-REMAKE", "2.4: RIDGE REMAKE"),
                 Lang.T("Die Mehrspielerkarte hat neue Böden und neues Wasser, ein weiches Ufer, Licht und Schatten und mehr Bäume.",
                        "The multiplayer map has new ground and water, a soft shore, light and shadows and more trees."),
                 Lang.T("Abschaltbar unter „Mods“ bei „Karten“. Deine Spieldateien bleiben unverändert.",
                        "You can switch it off under \"Mods\", \"Maps\". Your game files stay as they are.")),
-            Section(Lang.T("NEU IN 2.4: ZIELEN", "NEW IN 2.4: AIMING"),
+            Section(Lang.T("2.4: ZIELEN", "2.4: AIMING"),
                 Lang.T("Die Zielansicht hat ein neues Visier mit Winkelanzeige. Die Maus wirkt beim Zielen gedämpfter.",
                        "The aiming view has new sights with an angle readout. The mouse is damped while you aim."),
                 Lang.T("Letzter Schuss: Kraftleiste und Zielanzeige merken sich Kraft und Winkel für dieselbe Waffe.",
                        "Last shot: the power bar and aim dial remember power and angle for the same weapon.")),
-            Section(Lang.T("NEU IN 2.4: ZEITWARNUNG", "NEW IN 2.4: TIME WARNING"),
+            Section(Lang.T("2.4: ZEITWARNUNG", "2.4: TIME WARNING"),
                 Lang.T("In den letzten 5 Sekunden pulsiert die Zeitanzeige rot. Alles Neue ist unter „Mods“ abschaltbar.",
                        "In the last 5 seconds the turn timer pulses red. Everything new can be switched off under \"Mods\".")),
             Section(Lang.T("2.3.1: TEAMBALKEN", "2.3.1: TEAM BAR"),

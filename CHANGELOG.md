@@ -1,3 +1,11 @@
+# 3.0.0
+
+- Neues Intro in moderner Optik mit neu gerechneten Logos. Der Launcher erzeugt es beim ersten Start aus deinem eigenen Spiel: dafür lädt er einmalig FFmpeg und Real-ESRGAN herunter, das dauert eine Weile, und spielen geht erst, wenn es fertig ist
+- Neuer Startbildschirm und neues Banner
+- Neuer Look für alle neun Schweineklassen in allen Teamfarben, jede mit eigenem Outfit (abschaltbar im Launcher unter Mods)
+- Moderne Bombenkiste
+- Sprinten mit Shift, mit Ausdauerleiste über der Karte (neue Steuerung, nicht im Netzspiel, abschaltbar im Launcher unter Mods)
+
 # 2.4.0
 
 - Mehrspieler: Remake der Karte Schweinerücken mit neuen Böden und neuem Wasser, weichem Ufer, Licht und Schatten und mehr Bäumen (abschaltbar im Launcher unter Mods, Karten)

@@ -54,17 +54,20 @@ static void equip(DWORD pig) {
     ((void (__attribute__((thiscall)) *)(DWORD))SORT)(pig);
 }
 typedef DWORD (__attribute__((thiscall)) *ADD)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
-// The test battle: the same five pigs in every team
-BOOL sturm_test;
+// A test battle: the same five pigs in every team
+int sturm_test;
 void sturm_test_pig(BYTE *record) {
-    static const BYTE job[5] = { STURM_BASE, 4, 14, 16, 13 };      // Sturmkeiler, Kampfkeiler, hero, legend, surgeon
+    static const BYTE jobs[2][5] = {
+        { STURM_BASE, 4, 14, 16, 13 },      // Sturmkeiler, Kampfkeiler, hero, legend, surgeon
+        { 14, 4, 1, 10, 13 } };             // Debug-Kampf: hero, Kampfkeiler, gunner, spy, surgeon
+    const BYTE *job = jobs[sturm_test == TEST_DEBUG];
     int t, p;
     if (!place(record, &t, &p) || p >= 5) return;
     record[1] = job[p];
-    sturm_set(record, p == 0);
+    sturm_set(record, sturm_test != TEST_DEBUG && p == 0);
 }
 static DWORD __attribute__((thiscall)) add_pig(DWORD team, DWORD record, DWORD b, DWORD c, DWORD d, DWORD e, DWORD f, DWORD h, DWORD i, DWORD j, DWORD k, DWORD l) {
-    if (sturm_test && U32(TEAMS_IN_BATTLE) == 3) sturm_test_pig((BYTE *)record);
+    if (sturm_test && U32(TEAMS_IN_BATTLE) == (sturm_test == TEST_DEBUG ? 2 : 3)) sturm_test_pig((BYTE *)record);
     BOOL one = U32(TEAMS_IN_BATTLE) > 1 && sturm_is((const BYTE *)record);
     DWORD pig = ((ADD)ADD_PIG)(team, record, b, c, d, e, f, h, i, j, k, l);
     if (!pig) return pig;
@@ -74,6 +77,7 @@ static DWORD __attribute__((thiscall)) add_pig(DWORD team, DWORD record, DWORD b
         int free_ = find(0);
         if (free_ >= 0) { battle[free_] = pig; equip(pig); skin_give(pig); note("Sturmkeiler zieht in den Kampf"); }
     }
+    modern_give(pig);                           // after him: his figure has left the team's page by then
     return pig;
 }
 static void __attribute__((thiscall)) reinit(DWORD pig) {

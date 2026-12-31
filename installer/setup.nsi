@@ -371,7 +371,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
-  RMDir /r "$INSTDIR\Launcher"
+  RMDir /r "$INSTDIR\Launcher"      ; with the intro made on this PC
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(DeleteCopy)" /SD IDNO IDNO keep
     RMDir /r "$INSTDIR\Spiel"
     ; second copy the launcher may have made of the other version

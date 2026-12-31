@@ -5,4 +5,5 @@ BOOL sturm_is(const BYTE *record);              // record of a pig in a team: +1
 void sturm_set(const BYTE *record, BOOL on);
 BOOL sturm_hooks(void);                         // health, weapons and name in battle
 void sturm_test_pig(BYTE *record);              // gives a record of a team the fixed class of its place
-extern BOOL sturm_test;                          // the battle of "Sturmkeiler Gameplay Beta": fixed pigs
+enum { TEST_STURM = 1, TEST_DEBUG = 2 };
+extern int sturm_test;                           // a test battle with fixed pigs: "Sturmkeiler Gameplay Beta" or "Debug-Kampf"

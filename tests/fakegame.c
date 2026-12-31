@@ -347,6 +347,29 @@ static void front_setup(DWORD *display) {
     static const int rows[][2] = { { 1, 4 }, { 3, 6 }, { 14, 2 }, { 2, 3 }, { 43, 2 }, { 12, 10 }, { 19, 3 }, { 24, 2 }, { 18, 48 }, { 25, 4 }, { 20, 4 }, { 16, 6 }, { 31, 10 } };
     for (int i = 0; i < 13; i++) { PAGE(rows[i][0])[0] = rows[i][1]; PAGE(rows[i][0])[0x30 / 4] = 1; }
 }
+// ---- start screen, "-title": the game's title loop draws a picture and three words through the call at 0x45D229 ----
+static int title_blits;
+static HRESULT WINAPI fake_desc(DWORD *surface, DWORD *d) { d[3] = surface[1]; return 0; }
+static int __stdcall fake_title_blit(void *to, void *from, int x, int y, DWORD flags) { title_blits++; return 0; }
+static void title_setup(void) {
+    DWORD old; BYTE *at = (BYTE *)0x45D215; VirtualProtect((void *)0x45D000, 0x1000, PAGE_EXECUTE_READWRITE, &old);
+    for (int i = 0; i < 5; i++) put(0x45D215 + i * 4, "\xFF\x74\x24\x14", 4);     // push the five arguments again
+    at = (BYTE *)0x45D229; at[0] = 0xE8; *(DWORD *)(at + 1) = (DWORD)fake_title_blit - 0x45D22E;
+    put(0x45D22E, "\xC2\x14\x00", 3);                                           // ret 20
+}
+static void title_loop(void) {
+    static void *table[32]; static DWORD picture[2], word[2]; MSG msg;
+    table[22] = (void *)fake_desc; picture[0] = word[0] = (DWORD)table; picture[1] = 640; word[1] = 64;
+    BOOL (WINAPI *draw)(void *, void *, int, int, DWORD) = (void *)0x45D215;
+    SetWindowPos(w, HWND_TOP, 0, 0, 1280, 720, 0); SetForegroundWindow(w);
+    for (DWORD t = GetTickCount(); GetTickCount() - t < 9000;) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&msg);
+        HDC dc = GetDC(w); RECT all = { 0, 0, 1280, 720 }; FillRect(dc, &all, GetStockObject(WHITE_BRUSH)); ReleaseDC(w, dc);
+        if (GetTickCount() - t < 6000) { draw(NULL, picture, 0, 0, 0); for (int i = 0; i < 3; i++) draw(NULL, word, i * 80, 400, 0); }
+        Sleep(20);
+    }
+    FILE *f = fopen("title.txt", "w"); fprintf(f, "passed on %d\n", title_blits); fclose(f);
+}
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     static DWORD display[16], set[0x200]; static BYTE modes[4 * 0x7C]; DWORD old; int r = -99;
     static const BYTE code[6] = { 0xFF, 0x15, 0x38, 0x02, 0x55, 0x00 };
@@ -358,6 +381,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     menu_setup(); battle_setup(); pause_setup(); gauges_setup();
     if (strstr(cmd, "-map") && !strstr(cmd, "-late")) map_setup();
     if (strstr(cmd, "-menu")) front_setup(display);
+    if (strstr(cmd, "-title")) title_setup();
     HMODULE h = LoadLibraryA("FrontschweinCore.asi");
     BYTE *site = (BYTE *)0x4812A9;
     // a patched call is executed; the missing dialog template makes the original dialog return -1
@@ -366,6 +390,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     WNDCLASSA wc = { 0 }; wc.lpfnWndProc = window; wc.hInstance = inst; wc.lpszClassName = "PigsWClass"; RegisterClassA(&wc);
     w = CreateWindowExA(0, "PigsWClass", "Ersatzspiel", WS_POPUP | WS_VISIBLE, 952, 460, 640, 480, NULL, NULL, inst, NULL);
     RECT rc[2]; MSG msg;
+    if (strstr(cmd, "-title")) { title_loop(); return 0; }
     if (strstr(cmd, "-gauges")) {
         SetWindowPos(w, NULL, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), SWP_NOZORDER);
         gauges_scenes(); return 0;

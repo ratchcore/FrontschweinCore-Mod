@@ -5,6 +5,7 @@
 #include "hud.h"
 #include "draw.h"
 #include "newclass.h"
+#include "debug.h"
 #include "skin.h"
 
 #define U32(a) (*(volatile DWORD *)(a))
@@ -32,6 +33,7 @@ enum { GIVE_UP_NET = 0, MAIN = 1, OPTIONS = 2, TEAMS = 3, SQUAD = 12, SINGLE = 1
 // The squad: the rows of the actions, then one row per pig
 static int first_pig(int page) { return page == SQUAD ? 2 : 4; }
 static BOOL all_ranks;    // multiplayer: every rank of the campaign
+static BOOL debug_menu;   // FrontschweinCore.ini [Start] DebugKampf=1: the main menu has the line DEBUG-KAMPF
 static BOOL sturm;        // and the Sturmkeiler, between the surgeon and the hero
 static BOOL is_squad(int page) { return page == SQUAD || page == SQUAD_MANY; }
 // The dialog of one pig lies above its squad page: both are shown as one
@@ -105,15 +107,17 @@ static const int result_hole[4] = { 545, 278, 628, 418 };
 #define KINDS       0x520784        // for each of four teams: 0 player, 1 computer, else not there
 #define LEVEL_TABLE 0x4D2B10        // five kinds of ten levels of 32 bytes, +0 the number of the name
 #define RIDGE_NAME  730             // fetext: "SCHWEINERUECKEN" and its name in other languages
-#define BETA_ROW    6               // below the six rows of the level page
+// "Debug-Kampf", a further line on the main menu (only with DebugKampf=1 in the ini): two players (Grunzkovski and Eisbeine) on Schweineruecken, five fixed
+// pigs each, no time limit for a turn (debug.c). The walk starts on the main menu and also sets who plays.
 static struct { int running, acted, acts, wait, page; DWORD since; } test;
-static BYTE pigs_before = 1;    // the level setting "pigs" that the test battle changes
-static struct { int at, row, shown; } extra;       // the chosen line including ours; the game's row; the page is open
+static struct { int at, row, shown, page; } extra; // the chosen line including ours; the game's row; the page is open
 static BOOL beta_fits(void) {
     int people = 0, computers = 0, others = 0;
     for (int i = 0; i < 4; i++) { DWORD kind = U32(KINDS + 4 * i); if (kind == 0) people++; else if (kind == 1) computers++; else others++; }
     return sturm && people == 2 && computers == 1;
 }
+// the rows of a page that has one line more, which is also the number of that line; else 0
+static int extra_base(int page) { return page == LEVELS && beta_fits() ? 6 : page == MAIN && debug_menu && sturm && all_ranks ? 4 : 0; }
 static int page_index(DWORD p) {
     DWORD base = U32(PAGES);
     return p && base && p >= base && p - base < 52 * 0x48 && (p - base) % 0x48 == 0 ? (int)((p - base) / 0x48) : NONE;
@@ -214,6 +218,13 @@ static void read_levels(SHOWN *now) {
     }
     ZeroMemory(now->team, sizeof now->team);
 }
+// What a test battle changes of the level settings: pigs, turn time, battle limit, health, sudden death
+static const DWORD changed_settings[5] = { 0x5207B2, 0x5207B1, 0x5207B3, 0x52077C, 0x52077D };
+static BYTE settings_before[5];
+static void end_battle_settings(void) {
+    for (int i = 0; i < 5; i++) U8(changed_settings[i]) = settings_before[i];
+    sturm_test = 0; debug_battle = FALSE;
+}
 static void __attribute__((used)) __cdecl frame_seen(void) {
     static int logged, last = -1;
     DWORD p = U32(PAGE_ACTIVE), base = U32(PAGES); static SHOWN now; ZeroMemory(&now, sizeof now); now.page = NONE;
@@ -229,14 +240,15 @@ static void __attribute__((used)) __cdecl frame_seen(void) {
             if (is_squad(squad_of(index)) && !read_squad(&now)) now.page = NONE;
         }
         if (form_of(index) && row >= 0 && row < items(index)) { now.page = index; now.row = row; if (index == LEVEL_LIST) read_levels(&now); else read_form(&now); }
-        if (index == LEVELS && now.page == LEVELS && beta_fits()) { now.beta = 1; if (extra.shown && extra.at == BETA_ROW && row == extra.row) now.row = BETA_ROW; }
+        int base_rows = extra_base(index);
+        if (base_rows && now.page == index) { now.beta = 1; if (extra.shown && extra.page == index && extra.at == base_rows && row == extra.row) now.row = base_rows; }
         if (is_name(index) && row >= 0 && row <= 48) {
             now.page = index; now.row = row;
             const BYTE *text = U8(0x51AAFC) ? (const BYTE *)0x51A810 : (const BYTE *)U32(0x51AAF8);   // the old name until it is changed
             if (text && (index != NAME_CODE || U8(0x51AAFC))) decode(text, now.team);
         }
     }
-    if (!test.running && sturm_test && (index == MAIN || index == MANY || index == LEVELS)) { sturm_test = FALSE; U8(0x5207B2) = pigs_before; }     // back in the menu
+    if (!test.running && sturm_test && (index == MAIN || index == MANY || index == LEVELS)) end_battle_settings();     // back in the menu
     if (index != last && logged < 60) {
         char text[100]; logged++; last = index;
         wsprintfA(text, "Menue: Seite %d, %d Zeilen, Zeile %d", index, rows, row); note(text);
@@ -353,25 +365,32 @@ static void choose(DWORD page, int row) {
     if (U32(page) == 1) return;
     ((MOVED)ROW_CHANGED)(page, before, 0);
 }
-static void begin_test(void) {
+static void begin_test(int mode) {
     ZeroMemory(&test, sizeof test); test.running = 1; test.page = NONE; test.since = GetTickCount();
-    sturm_test = TRUE;
-    pigs_before = U8(0x5207B2); U8(0x5207B2) = 3;      // pigs of a team = this + 5 - teams: five
-    late_key = 0; note("Testspiel: Sturmkeiler Gameplay Beta");
+    if (sturm_test) end_battle_settings();
+    for (int i = 0; i < 5; i++) settings_before[i] = U8(changed_settings[i]);
+    sturm_test = mode; debug_battle = mode == TEST_DEBUG;
+    // pigs of a team = this + 5 - teams: five
+    U8(0x5207B2) = mode == TEST_DEBUG ? 2 : 3;
+    if (mode == TEST_DEBUG) {       // 99 seconds as a second net under debug.c, the longest battle, normal health, no sudden death
+        U8(0x5207B1) = 5; U8(0x5207B3) = 8; U8(0x52077C) = 0; U8(0x52077D) = 0;
+    }
+    late_key = 0; note(mode == TEST_DEBUG ? "Testspiel: Debug-Kampf" : "Testspiel: Sturmkeiler Gameplay Beta");
 }
 static void end_test(const char *why) {
     char text[120]; test.running = 0; wsprintfA(text, "Testspiel: %s (Seite %d)", why, test.page); note(text);
 }
-// The keys of the game walk its six rows: each step is taken over for the seven lines that are shown
+// The keys of the game walk its own rows: each step is taken over for the one line more that is shown
 static void extra_row(DWORD page) {
-    if (page_index(page) != LEVELS || !beta_fits()) { extra.shown = 0; return; }
+    int index = page_index(page), base = extra_base(index);
+    if (!base) { extra.shown = 0; return; }
     int row = U32(page + 0xC);
-    if (row < 0 || row >= BETA_ROW) return;
-    if (!extra.shown) { extra.shown = 1; extra.at = extra.row = row; return; }
+    if (row < 0 || row >= base) return;
+    if (!extra.shown || extra.page != index) { extra.shown = 1; extra.page = index; extra.at = extra.row = row; return; }
     if (row == extra.row) return;
-    int step = row == (extra.row + 1) % 6 ? 1 : row == (extra.row + 5) % 6 ? -1 : 0;
-    extra.at = step ? (extra.at + 7 + step) % 7 : row;
-    int to = extra.at < BETA_ROW ? extra.at : 5;
+    int step = row == (extra.row + 1) % base ? 1 : row == (extra.row + base - 1) % base ? -1 : 0;
+    extra.at = step ? (extra.at + base + 1 + step) % (base + 1) : row;
+    int to = extra.at < base ? extra.at : base - 1;
     if (to != row) choose(page, to);
     extra.row = to;
 }
@@ -400,7 +419,11 @@ static void walk(DWORD page) {
     if (index != test.page) { test.page = index; test.acted = 0; test.wait = 4; }
     if (U8(STILL) != 1) { test.acted = 0; test.wait = 4; return; }
     if (index == NONE || test.acted || --test.wait > 0) return;
-    if (index == LEVELS) row = 3;                  // death match
+    if (index == MAIN && sturm_test == TEST_DEBUG) row = 1;             // several players
+    else if (index == MANY && sturm_test == TEST_DEBUG) {
+        for (int i = 0; i < 4; i++) U32(KINDS + 4 * i) = i < 2 ? 0 : 2;  // two players
+        row = 4;                                                         // done
+    } else if (index == LEVELS) row = 3;           // death match
     else if (index == LEVEL_LIST) {
         DWORD kind = U32(0x51AB8C);
         for (int i = 0; kind < 5 && i < 10; i++) if (U32(LEVEL_TABLE + kind * 320 + i * 32) == RIDGE_NAME) row = i;
@@ -418,8 +441,9 @@ static void walk(DWORD page) {
 }
 static void __cdecl enter_key(DWORD text) {
     if (test.running) return;
-    if (extra.shown && extra.at == BETA_ROW && page_index(U32(PAGE_ACTIVE)) == LEVELS && (int)U32(U32(PAGE_ACTIVE) + 0xC) == extra.row) {
-        if (U8(STILL)) begin_test();
+    int on_page = page_index(U32(PAGE_ACTIVE)), base = extra_base(on_page);
+    if (base && extra.shown && extra.page == on_page && extra.at == base && (int)U32(U32(PAGE_ACTIVE) + 0xC) == extra.row) {
+        if (U8(STILL)) begin_test(base == 4 ? TEST_DEBUG : TEST_STURM);
         return;
     }
     if (U8(STILL)) { late_key = 0; ((void (__cdecl *)(DWORD))CONFIRM)(text); }
@@ -482,12 +506,13 @@ static void __attribute__((used)) __cdecl input_done(void) {
             if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { key_down = i ? 0x4D : 0x4B; key_frames = 2; arrow(key_down, TRUE); return; }
         }
     }
-    if (on == LEVELS && extra.shown) {
+    if (extra_base(on) && extra.shown && extra.page == on) {
+        int base = extra_base(on);
         POINT c = click[0] ? press[0].at : p;
-        RectF b = item_box(LEVELS, BETA_ROW); float px = (c.x - x) / s, py = (c.y - y) / s;
+        RectF b = item_box(on, base); float px = (c.x - x) / s, py = (c.y - y) / s;
         if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) {
-            if (click[0] || moved) { choose(page, 5); extra.at = BETA_ROW; extra.row = 5; SetEvent(changed); }
-            if (click[0]) begin_test();
+            if (click[0] || moved) { choose(page, base - 1); extra.at = base; extra.row = base - 1; SetEvent(changed); }
+            if (click[0]) begin_test(base == 4 ? TEST_DEBUG : TEST_STURM);
             return;
         }
         if (at >= 0 && at < items(on) && (click[0] || moved)) { extra.at = extra.row = at; SetEvent(changed); }
@@ -900,7 +925,7 @@ static void draw_form(const SHOWN *p) {
         write(BOLD, 34, chosen ? 0xFFFFFFFF : 0xFF8A5A80, centred, 1520, b.y, 100, b.h, L">");
     }
     if (p->beta) {
-        button(item_box(p->page, BETA_ROW), L"STURMKEILER GAMEPLAY BETA", p->row == BETA_ROW);
+        button(item_box(p->page, 6), L"STURMKEILER GAMEPLAY BETA", p->row == 6);
         write(SEMI, 26, 0xFFA9B866, centred, 260, 800, 1400, 40, TR(L"Testkampf auf Schweinerücken: Grunzkovski und Eisbeine (Spieler), Fish'n'Ribs (CPU)",
                                                                L"Test battle on the same map: Piggystroika and Sow-A-Krauts (players), Tommy's Trotters (CPU)"));
     }
@@ -993,6 +1018,7 @@ static void draw_page(const SHOWN *p, RectF figure, int mark) {
         const WCHAR *const *name = english ? list[l].name_en : list[l].name;
         panel(90, 70, 620, 920);
         header(134, 100, TR(list[l].title, list[l].title_en));
+        if (p->beta) button(item_box(p->page, list[l].rows), L"DEBUG-KAMPF", p->row == list[l].rows);     // the main menu
         if (list[l].question) write(SEMI, 30, 0xFFA9B866, left, 134, 490, 532, 44, TR(list[l].question, list[l].question_en));
         for (int pass = 0; pass < 2; pass++)            // the chosen one last: its glow reaches over the neighbours
             for (int i = 0; i < list[l].rows; i++) if ((i == p->row) == pass) button(item_box(p->page, i), name[i], pass);
@@ -1158,6 +1184,7 @@ void start_menu(HMODULE self) {
     static const char *const key[4] = { "FigurLinks", "FigurOben", "FigurRechts", "FigurUnten" };
     while (n && ini[n - 1] != '\\') n--;
     lstrcpyA(ini + n, "FrontschweinCore.ini");
+    debug_menu = GetPrivateProfileIntA("Start", "DebugKampf", 0, ini) == 1;
     for (int i = 0; i < 4; i++) {
         holes[0][i] = GetPrivateProfileIntA("Menue", key[i], holes[0][i], ini);
         char squad[32]; wsprintfA(squad, "Kader%s", key[i]);

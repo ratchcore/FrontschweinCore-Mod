@@ -4,6 +4,8 @@
 #include "skin.h"
 #include "sheet.h"
 #include "model.h"
+#include "live.h"
+#include "crates.h"
 
 #define U32(a) (*(volatile DWORD *)(a))
 #define LOAD_POINTER   0x537FE4     // -> afLoadTims(file, 0, how) -> the textures
@@ -16,13 +18,14 @@ static const char *loaded;                  // the file of the last textures
 static DWORD how;
 static const char *team_file[16];           // which team file is on a page
 static int copy_page[16];                   // and on which page its Sturmkeiler's texture is, 0: none yet
+static int modern_page[16];                 // and on which the classes' new look (modern.c), 0: none
 
 static DWORD __cdecl load_team(const char *file, DWORD data, DWORD mode) {
     loaded = file; how = mode;
     return (*(LOAD *)LOAD_POINTER)(file, data, mode);
 }
 static DWORD __cdecl upload_team(DWORD textures, DWORD a, DWORD b, DWORD page) {
-    if (page == 0) for (int i = 0; i < 16; i++) { team_file[i] = NULL; copy_page[i] = 0; }    // a new battle
+    if (page == 0) for (int i = 0; i < 16; i++) { team_file[i] = NULL; copy_page[i] = 0; modern_page[i] = 0; }    // a new battle
     if (page < 16) team_file[page] = loaded;
     return (*(UPLOAD *)UPLOAD_POINTER)(textures, a, b, page);
 }
@@ -34,8 +37,33 @@ static DWORD __cdecl upload_team(DWORD textures, DWORD a, DWORD b, DWORD page) {
 #define DRAW        0xD440
 #define TILES       0x1EC1180       // its table of tiles, 40 bytes each
 static BYTE *renderer_base;
+// for the log: which figures of a team get the new look and which do not, each once
+static void tell_figure(DWORD mesh, BOOL modern) {
+    static DWORD seen[48]; static int count; char text[96];
+    DWORD points = U32(mesh + 0x40), key = points << 1 | (modern ? 1 : 0);
+    for (int i = 0; i < count; i++) if (seen[i] == key) return;
+    if (count == 48) return;
+    seen[count++] = key;
+    wsprintfA(text, "Neuer Look: Figur mit %u Punkten %s", points, modern ? "ersetzt" : "bleibt die des Spiels");
+    note(text);
+}
 static void __cdecl draw_figure(DWORD mesh, DWORD flags) {
-    DWORD page = flags >> 8 & 15, ours = mesh;
+    DWORD page = flags >> 8 & 15, ours = mesh, face, body;
+    if (!live_module) crates_look(renderer_base);       // else the loaded file does it
+    if (live_check())                                   // new pigs while the game runs: their pictures too
+        for (int i = 0; i < 16; i++)
+            if (modern_page[i] && team_file[i] && sheet_there(renderer_base, modern_page[i])) sheet_put(renderer_base, modern_page[i], team_file[i], TRUE);
+    if (modern_page[page] && sheet_there(renderer_base, modern_page[page]) && live_figure(mesh, renderer_base + TILES, &face, &body)) {
+        void (__cdecl *draw)(DWORD, DWORD) = (void (__cdecl *)(DWORD, DWORD))(renderer_base + DRAW);
+        if (face) draw(face, flags);                    // eyes, mouth and tail: the game's, which blink and pull faces
+        sheet_smooth(renderer_base, TRUE);
+        draw(body, (flags & ~0xF00u) | (DWORD)modern_page[page] << 8);
+        sheet_smooth(renderer_base, FALSE);
+        model_drawn(mesh, body);
+        tell_figure(mesh, TRUE);
+        return;
+    }
+    if (modern_page[page]) tell_figure(mesh, FALSE);
     for (int i = 0; i < 16; i++) if (page && (DWORD)copy_page[i] == page && sheet_there(renderer_base, page)) { ours = model_with_parts(mesh, renderer_base + TILES); break; }
     if (ours != mesh) sheet_smooth(renderer_base, TRUE);
     ((void (__cdecl *)(DWORD, DWORD))(renderer_base + DRAW))(ours, flags);
@@ -56,33 +84,53 @@ static void hook_draw(BYTE *d) {
     FlushInstructionCache(GetCurrentProcess(), call, 5);
 }
 
-// The page with the texture of the team's Sturmkeiler, made at the first use, or 0
-static DWORD own_page(DWORD page, const char *file, DWORD mode) {
-    static BOOL failed; BYTE *renderer_ = (BYTE *)GetModuleHandleA("_d3d.dll"); char text[120];
-    if (!renderer_ || page >= 16 || !file || failed) return 0;
-    hook_draw(renderer_);
-    if (!renderer_base) return 0;                       // his texture fits only the faces as model.c lays them
+// Whether the game's figures can be drawn our way
+static BYTE *renderer_ready(void) {
+    BYTE *renderer_ = (BYTE *)GetModuleHandleA("_d3d.dll");
+    if (renderer_) hook_draw(renderer_);
+    return renderer_base;
+}
+// The page with our texture for the team on `page` (the Sturmkeiler's, or the classes'), made at the first use, or 0
+static DWORD own_page(DWORD page, const char *file, DWORD mode, BOOL modern) {
+    static BOOL failed[2]; int *made = modern ? modern_page : copy_page; char text[120];
+    BYTE *renderer_ = renderer_ready();                 // the textures fit only the faces as model.c and modern.c lay them
+    if (!renderer_ || page >= 16 || !file || failed[modern]) return 0;
     DWORD next = U32(renderer_ + PAGE_COUNT);
-    if (copy_page[page] && (DWORD)copy_page[page] < next) {              // else: all textures were dropped
-        if (sheet_there(renderer_, copy_page[page]) || sheet_put(renderer_, copy_page[page], file)) return copy_page[page];
-        failed = TRUE; return 0;
+    if (made[page] && (DWORD)made[page] < next) {                        // else: all textures were dropped
+        if (sheet_there(renderer_, made[page]) || sheet_put(renderer_, made[page], file, modern)) return made[page];
+        failed[modern] = TRUE; return 0;
     }
     if (next > 15 || U32(renderer_ + ENTRIES) > 1536 - 150) {
-        static BOOL told; if (!told) { told = TRUE; wsprintfA(text, "Sturmkeiler: keine eigene Uniform (Seite %u)", next); note(text); }
+        static BOOL told; if (!told) { told = TRUE; wsprintfA(text, "Eigene Uniform: kein Platz mehr (Seite %u)", next); note(text); }
         return 0;
     }
     // the team's file once more, so that the game counts the page; then our texture in its place
     DWORD textures = (*(LOAD *)LOAD_POINTER)(file, 0, mode);
     (*(UPLOAD *)UPLOAD_POINTER)(textures, 1, 0, next);       // only its first page, as the game does for its teams
-    if (!sheet_put(renderer_, next, file)) { failed = TRUE; note("Sturmkeiler: eigene Textur nicht angenommen, Uniform des Kampfkeilers"); return 0; }
-    copy_page[page] = next;
-    wsprintfA(text, "Sturmkeiler: eigene Uniform zu %.40s auf Seite %u", file, next); note(text);
+    if (!sheet_put(renderer_, next, file, modern)) { failed[modern] = TRUE; note("Eigene Textur nicht angenommen, Uniform des Spiels"); return 0; }
+    made[page] = next;
+    wsprintfA(text, "%s zu %.40s auf Seite %u", modern ? "Neuer Look" : "Sturmkeiler: eigene Uniform", file, next); note(text);
     return next;
 }
 void skin_give(DWORD pig) {
     DWORD figure = U32(pig + 0x64), page, copy;
     if (!figure || (page = U32(figure + 0x350)) >= 16) return;
-    if ((copy = own_page(page, team_file[page], how))) U32(figure + 0x350) = copy;
+    if ((copy = own_page(page, team_file[page], how, FALSE))) U32(figure + 0x350) = copy;
+}
+// FrontschweinCore.ini, [Grafik] NeueSchweine=0 keeps the game's own figures
+static BOOL modern_wanted(void) {
+    static int wanted = -1;
+    if (wanted < 0) {
+        char path[MAX_PATH]; DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
+        while (n && path[n - 1] != '\\') n--;
+        lstrcpyA(path + n, "FrontschweinCore.ini");
+        wanted = GetPrivateProfileIntA("Grafik", "NeueSchweine", 1, path) != 0;
+    }
+    return wanted;
+}
+void modern_give(DWORD pig) {
+    DWORD figure = U32(pig + 0x64), page;               // the figure keeps the team's page: draw_figure turns it
+    if (modern_wanted() && figure && (page = U32(figure + 0x350)) < 16) own_page(page, team_file[page], how, TRUE);
 }
 
 // The menu draws one figure for each team: the game sets its page just before it draws it
@@ -92,7 +140,7 @@ static DWORD __attribute__((used)) __cdecl menu_page(DWORD figure, DWORD page) {
     WORD model = *(volatile WORD *)(figure + 2), nation = *(volatile WORD *)(figure + 4);
     if (!in_menu || model != 6 || nation >= 7) return page;       // 6: the figure of a Kampfkeiler
     // the menu's textures may be older than our hooks: the file and the mode are then the game's own for the menu
-    DWORD copy = own_page(page, ((const char **)TEAM_FILES)[nation], 0x520708);
+    DWORD copy = own_page(page, ((const char **)TEAM_FILES)[nation], 0x520708, FALSE);
     return copy ? copy : page;
 }
 extern void page_hook(void);

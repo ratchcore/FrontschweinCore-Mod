@@ -1,4 +1,4 @@
-<p align="center"><img src="src/assets/banner.png" alt="FrontschweinCore Launcher by RatchCore" width="720"></p>
+<p align="center"><img src="src/assets/banner.png" alt="FrontschweinCore by RatchCore" width="720"></p>
 
 # FrontschweinCore
 
@@ -36,6 +36,10 @@ Starte das Spiel immer über den FC Launcher, nicht über die alte Verknüpfung.
 - Neues Visier in der Zielansicht
 - Mehrspieler: Remake der Karte Schweinerücken (abschaltbar)
 - Letzter Schuss: Kraftleiste und Zielanzeige markieren Kraft und Winkel deines letzten Schusses (abschaltbar)
+- Neues Intro und neue Logos, vom Launcher beim ersten Start aus deinem eigenen Spiel erzeugt (lädt dafür einmalig FFmpeg und Real-ESRGAN, braucht Internet)
+- Neuer Startbildschirm
+- Neuer Look für alle neun Schweineklassen und eine neue Bombenkiste
+- Sprinten mit Shift und Ausdauerleiste (abschaltbar)
 - Zeitwarnung: In den letzten 5 Sekunden pulsiert die Zeitanzeige rot (abschaltbar)
 - Kampfmusik des Teams auch im eigenen Zug, danach Feldmusik (ersetzbar durch eine eigene `MUSIC\Feld.mp3`)
 - Steuerung mit Tastatur und Maus (dazu G: nachdenken, H: scharren), FPS-Anzeige

@@ -253,6 +253,7 @@ static void draw_legend(const SCENE *m) {
 
 // ---- window ----
 static HWND box, owner;
+static volatile LONG box_top;               // on the screen, while the map is shown; else LONG_MIN
 static LRESULT CALLBACK box_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_NCHITTEST) return HTTRANSPARENT;
     if (m == WM_DESTROY) { box = NULL; ready = 0; }
@@ -289,7 +290,7 @@ static DWORD WINAPI map_thread(LPVOID self) {
             }
         }
         ready = fits;           // from now on the original is not drawn any more
-        if (!fits || GetTickCount() - last_call > 400) { if (IsWindowVisible(box)) ShowWindow(box, SW_HIDE); continue; }
+        if (!fits || GetTickCount() - last_call > 400) { box_top = LONG_MIN; if (IsWindowVisible(box)) ShowWindow(box, SW_HIDE); continue; }
         BOOL fresh = InterlockedExchange(&ground_new, 0);
         EnterCriticalSection(&lock); CopyMemory(&now, &shown, sizeof now); if (fresh) CopyMemory(&map, &ground, sizeof map); LeaveCriticalSection(&lock);
         int edge = r.bottom / 90;
@@ -307,12 +308,16 @@ static DWORD WINAPI map_thread(LPVOID self) {
         }
         POINT zero = { 0, 0 }; BLENDFUNCTION blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
         UpdateLayeredWindow(box, NULL, &p, &size, page.dc, &zero, 0, &blend, ULW_ALPHA);
+        box_top = p.y;
         if (!IsWindowVisible(box)) { ShowWindow(box, SW_SHOWNOACTIVATE); if (opened++ < 5) note("Karte wird angezeigt"); }
     }
     return 0;
 }
 
+BOOL map_place(LONG *top) { LONG y = box_top; if (y == LONG_MIN) return FALSE; *top = y; return TRUE; }
+
 void start_map(HMODULE self) {
+    box_top = LONG_MIN;
     InitializeCriticalSection(&lock);
     HANDLE t = CreateThread(NULL, 0, map_thread, self, 0, NULL);
     if (t) CloseHandle(t);

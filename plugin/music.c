@@ -13,6 +13,7 @@
 // After the tune a person's turn can go on with a piece of the player's own: MUSIC\Feld.mp3 in the game folder, repeated
 // until the pig fires or the turn ends in another way. The mod brings no such file; without it nothing plays.
 #include "hud.h"
+#include "debug.h"
 #include <mmsystem.h>
 
 #define U32(a) (*(volatile DWORD *)(a))
@@ -112,6 +113,7 @@ static int __attribute__((thiscall)) end_tune(void *sound, int number, int volum
 
 // Once per tick, in the game's thread; keys: the keyboard as the game gets it, or NULL
 void music_tick(const BYTE *keys) {
+    debug_tick();
     static BOOL held, bar_shown;        // fire and the power bar in the tick before
     static DWORD last_state, last_tick;
     DWORD game = GAME, time = GetTickCount();

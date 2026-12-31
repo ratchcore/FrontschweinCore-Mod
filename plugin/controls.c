@@ -36,7 +36,7 @@
 enum { FORWARD, BACK, LEFT, RIGHT, CANCEL, FIRE, JUMP, WEAPONS, LOOK, NOTHING = -1 };
 // G + 0x510
 enum { QUESTION = 0, WAITING = 1, GET_READY = 4, CHOOSE_PIG = 5, TURN_RUNS = 6, PAUSE = 8, WEAPON_MENU = 10, JUMPING = 11 };
-enum { DIK_TAB = 0x0F, DIK_W = 0x11, DIK_A = 0x1E, DIK_S = 0x1F, DIK_D = 0x20, DIK_G = 0x22, DIK_H = 0x23, DIK_ALT = 0x38, DIK_SPACE = 0x39, DIK_ALTGR = 0xB8 };
+enum { DIK_TAB = 0x0F, DIK_W = 0x11, DIK_A = 0x1E, DIK_S = 0x1F, DIK_D = 0x20, DIK_G = 0x22, DIK_H = 0x23, DIK_ALT = 0x38, DIK_SPACE = 0x39, DIK_LSHIFT = 0x2A, DIK_RSHIFT = 0x36, DIK_ALTGR = 0xB8 };
 
 typedef void (__attribute__((thiscall)) *CHANGE)(void *, int);
 typedef BYTE (__attribute__((thiscall)) *ASK)(void *);
@@ -321,6 +321,7 @@ static BYTE __cdecl keys_read(BYTE *keys) {
         // the turn went to somebody else: the pig must not go on thinking. Outside a battle there is no pig any more.
         if (!MAIN_MENU && game) emote(0, state, FALSE, FALSE, TRUE); else forget_emote();
         scope_show(FALSE, 0);
+        sprint_tick(game, 0, FALSE, FALSE, FALSE, FALSE);
         return ok;
     }
     DWORD pig = U32(player + 0x10);
@@ -357,6 +358,11 @@ static BYTE __cdecl keys_read(BYTE *keys) {
     if (loose) { if (forward && key[FORWARD] < 256) keys[key[FORWARD]] = 0x80; }
     else for (int i = 0; i < 4; i++) if (walk[i] && key[moves[i][1]] < 256) keys[key[moves[i][1]]] = 0x80;
     for (int i = 0; i < INPUTS; i++) if (doing[i] != NOTHING && key[doing[i]] < 256) keys[key[doing[i]]] = 0x80;
+    // sprinting: on foot, nothing in the hands, not in a network battle (the other computers would not know)
+    DWORD on = pig ? U32(pig + 0x2EC) : 0;
+    BOOL on_foot = setting(SHOW_SPRINT) && pig && state == TURN_RUNS && U8(game + 0x320) != 1 && on <= 1 && !U32(pig + 0x170) && !U8(pig + 0x2FD);
+    BOOL walks = (key[FORWARD] < 256 && (keys[key[FORWARD]] & 0x80)) || (key[BACK] < 256 && (keys[key[BACK]] & 0x80));
+    sprint_tick(game, pig, state == WAITING || state == GET_READY, on_foot, walks, (keys[DIK_LSHIFT] | keys[DIK_RSHIFT]) & 0x80);
     BOOL think = keys[DIK_G] & 0x80, kick = keys[DIK_H] & 0x80, busy = FALSE;
     keys[DIK_G] = keys[DIK_H] = 0;
     for (int i = FORWARD; i <= LOOK; i++) if (key[i] < 256 && (keys[key[i]] & 0x80)) busy = TRUE;
@@ -643,6 +649,7 @@ void start_controls(HMODULE self, int percent) {
     char v[4]; freecam = GetEnvironmentVariableA("FC_FREECAM", v, sizeof v) == 1 && v[0] == '1';
     started = TRUE;
     speed = percent < 20 ? 20 : percent > 300 ? 300 : percent;
+    start_sprint(self);
     HANDLE t = CreateThread(NULL, 0, mouse_thread, self, 0, NULL);
     if (t) CloseHandle(t);
 }

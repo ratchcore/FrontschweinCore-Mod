@@ -4,6 +4,7 @@
 #include "hud.h"
 #include "skin.h"
 #include "sheet.h"
+#include "live.h"
 #include "gdip.h"
 
 #define SURFACES    0x1A25D20       // for each page: the card's surface, the one in memory
@@ -30,7 +31,7 @@ static HMODULE self(void) {
 }
 // a picture of the plugin, locked for reading
 static BOOL picture(int id, GP *bitmap, BITS *bits) {
-    HMODULE us = self(); HRSRC r = FindResourceA(us, MAKEINTRESOURCEA(id), (LPCSTR)RT_RCDATA); IStream *stream; HGLOBAL mem; UINT w = 0, h = 0;
+    HMODULE us = (id == 70 || id == 71) && live_module ? live_module : self(); HRSRC r = FindResourceA(us, MAKEINTRESOURCEA(id), (LPCSTR)RT_RCDATA); IStream *stream; HGLOBAL mem; UINT w = 0, h = 0;
     if (!r || !(mem = GlobalAlloc(GMEM_MOVEABLE, SizeofResource(us, r)))) return FALSE;
     CopyMemory(GlobalLock(mem), LockResource(LoadResource(us, r)), SizeofResource(us, r)); GlobalUnlock(mem);
     if (CreateStreamOnHGlobal(mem, TRUE, &stream)) { GlobalFree(mem); return FALSE; }
@@ -45,14 +46,14 @@ static BOOL picture(int id, GP *bitmap, BITS *bits) {
     GdipDisposeImage(*bitmap);
     return FALSE;
 }
-static BOOL painted(DWORD *to, const char *file) {
+static BOOL painted(DWORD *to, const char *file, BOOL modern) {
     static BOOL started; ULONG_PTR token; struct { UINT32 version; void *callback; BOOL a, b; } in = { 1, NULL, FALSE, FALSE };
     if (!started && GdiplusStartup(&token, &in, NULL)) return FALSE;
     started = TRUE;
     GP sheet, mask; BITS a = { 0 }, b = { 0 }; BOOL ok = FALSE;
-    if (!picture(50, &sheet, &a)) return FALSE;
-    if (picture(51, &mask, &b)) {
-        ok = skin_paint(a.pixels, b.pixels, to, SHEET_SIZE * SHEET_SIZE, file);
+    if (!picture(modern ? 70 : 50, &sheet, &a)) return FALSE;
+    if (picture(modern ? 71 : 51, &mask, &b)) {
+        ok = (modern ? live_paint : skin_paint)(a.pixels, b.pixels, to, SHEET_SIZE * SHEET_SIZE, file);
         GdipBitmapUnlockBits(mask, &b); GdipDisposeImage(mask);
     }
     GdipBitmapUnlockBits(sheet, &a); GdipDisposeImage(sheet);
@@ -115,14 +116,14 @@ void *sheet_make(BYTE *renderer, DWORD *pixels) {
     return card;
 }
 
-BOOL sheet_put(BYTE *renderer, int page, const char *file) {
+BOOL sheet_put(BYTE *renderer, int page, const char *file, BOOL modern) {
     static const FORMAT8 best = { 32, 0x41, 0, 32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000 };
     const DWORD bytes = SHEET_SIZE * SHEET_SIZE * 4; void **slot = (void **)(renderer + SURFACES) + 2 * page; char text[100];
     if (!slot[0] || !slot[1] || !*(void **)(renderer + DIRECTDRAW)) return FALSE;
     DWORD *pixels = VirtualAlloc(NULL, 2 * bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!pixels) return FALSE;
     void *card = NULL, *memory = NULL; int levels = 0, wide = 0;
-    if (painted(pixels, file)) for (int way = 0; way < 4 && !card; way++) {          // our format or the game's, with smaller sizes or without
+    if (painted(pixels, file, modern)) for (int way = 0; way < 4 && !card; way++) {          // our format or the game's, with smaller sizes or without
         FORMAT8 format = way < 2 ? best : *(const FORMAT8 *)(renderer + FORMAT);
         levels = way & 1 ? 1 : LEVELS; wide = format.bits;
         CopyMemory(pixels + SHEET_SIZE * SHEET_SIZE, pixels, bytes);

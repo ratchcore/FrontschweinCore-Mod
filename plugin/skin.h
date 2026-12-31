@@ -7,3 +7,4 @@ BOOL skin_paint(const BYTE *picture, const BYTE *mask, DWORD *to, int pixels, co
 BOOL skin_hooks(void);                          // watches the game loading the team textures
 void skin_give(DWORD pig);                      // after the pig of a battle was made
 void skin_menu(BOOL sturm);                     // the figure the menu is about to draw is a Sturmkeiler
+void modern_give(DWORD pig);                    // after any pig of a battle was made: the new look for its team

@@ -37,6 +37,29 @@ namespace FCLauncher
             return ids;
         }
 
+        [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect r);
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+
+        /// <summary>True once one of them has a window on screen; with fullScreen, one as large as the main monitor.</summary>
+        public static bool HasWindow(string exe, bool fullScreen)
+        {
+            foreach (int id in Find(exe))
+                try
+                {
+                    using (var p = Process.GetProcessById(id))
+                    {
+                        var window = p.MainWindowHandle;
+                        if (window == IntPtr.Zero) continue;
+                        if (!fullScreen) return true;
+                        if (GetWindowRect(window, out var r) && r.Right - r.Left >= GetSystemMetrics(0) && r.Bottom - r.Top >= GetSystemMetrics(1)) return true;
+                    }
+                }
+                catch (ArgumentException) { }           // already gone
+                catch (InvalidOperationException) { }   // already gone
+            return false;
+        }
+
         /// <summary>Ends the game's processes. Returns null, or the first error.</summary>
         public static string Kill(string exe)
         {

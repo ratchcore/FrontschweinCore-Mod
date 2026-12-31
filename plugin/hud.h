@@ -19,7 +19,7 @@ void start_gauges(HMODULE self, int which);                      // sum of 1 wea
 void start_controls(HMODULE self, int percent);                 // keyboard and mouse
 int hud_scale(void);                                            // 50 to 150
 // settings.c: sizes in percent, then what is shown (0 or 1)
-enum { SIZE_HUD, SIZE_MAP, SIZE_FPS, SIZE_BAR, SHOW_HUD, SHOW_MAP, SHOW_FPS, SHOW_BAR, WARN_TIME, SHOW_LAST, SHOW_SCOPE, SETTINGS_COUNT };
+enum { SIZE_HUD, SIZE_MAP, SIZE_FPS, SIZE_BAR, SHOW_HUD, SHOW_MAP, SHOW_FPS, SHOW_BAR, WARN_TIME, SHOW_LAST, SHOW_SCOPE, SHOW_SPRINT, SETTINGS_COUNT };
 void load_settings(HMODULE self);
 int setting(int which);
 void change_setting(int which, int to);                         // and saves it
@@ -28,9 +28,15 @@ void start_scope(HMODULE self);                                 // the sights of
 void scope_show(BOOL on, int degrees);                          // every tick: looks through them
 void start_teambar(HMODULE self);                               // the health of the teams at the top
 void start_music(void);                                         // the team's tune also in a person's turn
+// sprint.c: once per tick of a person's turn
+void sprint_tick(DWORD game, DWORD pig, BOOL fresh_turn, BOOL may, BOOL walking, BOOL shift);
+void start_sprint(HMODULE self);
+BOOL map_place(LONG *top);      // map.c: the upper edge of the map's window on the screen, FALSE while it is not shown
 void music_tick(const BYTE *keys);                                // once per tick, in the game's thread
 
 BOOL controls_on(void);
 #define POINTER_SIZE 40
 BOOL draw_pointer(HWND h);                                      // the arrow into a layered window
 void start_menu(HMODULE self);                                  // main menu and choice of the team
+void start_title(HMODULE self);                                 // start screen ("press a key"), with the main menu
+void hook_title(void);                                          // once the game asks for its start dialog
