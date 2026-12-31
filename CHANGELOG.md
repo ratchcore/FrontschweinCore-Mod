@@ -1,3 +1,7 @@
+# 3.0.1
+
+- Behoben: Auf dem Remake von Schweinerücken ist das Minenfeld wieder gelb-schwarz markiert
+
 # 3.0.0
 
 - Neues Intro in moderner Optik mit neu gerechneten Logos. Der Launcher erzeugt es beim ersten Start aus deinem eigenen Spiel: dafür lädt er einmalig FFmpeg und Real-ESRGAN herunter, das dauert eine Weile, und spielen geht erst, wenn es fertig ist

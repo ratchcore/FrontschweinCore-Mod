@@ -151,12 +151,26 @@ static void water_layer(const unsigned *atlas, int which, int left, unsigned *bi
         big[y * PAGE_BIG + left * SCALE + x] = atlas[16 * BIG * BIG + (y % BIG) * (4 * BIG) + which * BIG + x % BIG];
 }
 
+// The game lays one tile of its own over the minefields (Language/Tims/Mine.tim, a yellow and black checker). It is no
+// ground: painted as ground the yellow would turn into grass and the black into water, so it stays as the game drew it
+static int mine_marker(const unsigned *page, int left, int top) {
+    int yellow = 0, black = 0;
+    for (int y = 0; y < TILE; y++) for (int x = 0; x < TILE; x++) {
+        unsigned c = page[(top + y) * 256 + left + x];
+        int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+        if (c >> 24 && r > 180 && g > 140 && b < 90) yellow++;
+        if (c >> 24 && r < 60 && g < 60 && b < 60) black++;
+    }
+    return yellow > TILE * TILE / 4 && black > TILE * TILE / 4;
+}
+
 // the whole page: every tile by itself, and its border carried on into the gap
 void remake_paint(const unsigned *page, const unsigned *atlas, int number, unsigned *big) {
     for (int y = 0; y < PAGE_BIG; y++) for (int x = 0; x < PAGE_BIG; x++) big[y * PAGE_BIG + x] = page[(y / SCALE) * 256 + x / SCALE];
     for (int r = 0; r < GRID; r++) for (int c = 0; c < GRID; c++) {
         int left = c * STEP_X, top = r * STEP_Y, i = number * GRID * GRID + r * GRID + c;
         if (i < 2) { water_layer(atlas, i, left, big); continue; }
+        if (mine_marker(page, left, top)) continue;                 // already there, four times as large
         tile(page, left, top, atlas, (i * 7 + i / 16) % 16, big);
         unsigned *t = big + top * SCALE * PAGE_BIG + left * SCALE;
         for (int y = 0; y < BIG; y++) for (int x = BIG; x < STEP_X * SCALE; x++) t[y * PAGE_BIG + x] = t[y * PAGE_BIG + BIG - 1];

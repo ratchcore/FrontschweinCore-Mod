@@ -14,7 +14,7 @@ namespace FCLauncher
     /// </summary>
     public static class News
     {
-        public const string Version = "3.0.0";
+        public const string Version = "3.0.1";
 
         public static string GreetingTitle => Lang.T("Grunz, Kamerad!", "Oink, comrade!");
 
@@ -26,6 +26,9 @@ namespace FCLauncher
 
         public static List<NewsSection> Sections() => new List<NewsSection>
         {
+            Section(Lang.T("NEU IN 3.0.1: MINENFELD", "NEW IN 3.0.1: MINEFIELD"),
+                Lang.T("Auf dem Remake von Schweinerücken ist das Minenfeld wieder gelb-schwarz markiert.",
+                       "On the Ridge remake the minefield is marked in yellow and black again.")),
             Section(Lang.T("NEU IN 3.0: INTRO UND STARTBILDSCHIRM", "NEW IN 3.0: INTRO AND START SCREEN"),
                 Lang.T("Das Intro und die Logos laufen in moderner Optik. Der Launcher erzeugt sie einmalig aus deinem eigenen Spiel.",
                        "The intro and logos play with a modern look. The launcher creates them once from your own game."),
