@@ -1,3 +1,7 @@
+# 3.0.2
+
+- Neue Anzeige über den Schweinen: leuchtender Rang, großer Name, HP-Balken in Teamfarbe mit rotem Warnpuls ab 25 %. Sie erscheint, wenn das Schwein steht, und ist auch in der Ferne lesbar (abschaltbar im Launcher unter Mods)
+
 # 3.0.1
 
 - Behoben: Auf dem Remake von Schweinerücken ist das Minenfeld wieder gelb-schwarz markiert

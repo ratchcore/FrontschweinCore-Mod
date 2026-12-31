@@ -27,6 +27,7 @@ void start_map(HMODULE self);                                   // the map of th
 void start_scope(HMODULE self);                                 // the sights of a rifle
 void scope_show(BOOL on, int degrees);                          // every tick: looks through them
 void start_teambar(HMODULE self);                               // the health of the teams at the top
+void start_tags(HMODULE self);                                  // what stands over the pigs
 void start_music(void);                                         // the team's tune also in a person's turn
 // sprint.c: once per tick of a person's turn
 void sprint_tick(DWORD game, DWORD pig, BOOL fresh_turn, BOOL may, BOOL walking, BOOL shift);

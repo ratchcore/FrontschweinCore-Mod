@@ -14,7 +14,7 @@ namespace FCLauncher
     /// </summary>
     public static class News
     {
-        public const string Version = "3.0.1";
+        public const string Version = "3.0.2";
 
         public static string GreetingTitle => Lang.T("Grunz, Kamerad!", "Oink, comrade!");
 
@@ -26,7 +26,12 @@ namespace FCLauncher
 
         public static List<NewsSection> Sections() => new List<NewsSection>
         {
-            Section(Lang.T("NEU IN 3.0.1: MINENFELD", "NEW IN 3.0.1: MINEFIELD"),
+            Section(Lang.T("NEU IN 3.0.2: ANZEIGE ÜBER DEN SCHWEINEN", "NEW IN 3.0.2: LABELS ABOVE THE PIGS"),
+                Lang.T("Rang und Name stehen groß über jedem Schwein, darunter ein HP-Balken in Teamfarbe. Ab 25 % pulsiert er rot.",
+                       "Rank and name stand large above every pig, with an HP bar in team colour below. From 25 % down it pulses red."),
+                Lang.T("Die Anzeige erscheint, wenn dein Schwein steht. Abschaltbar unter „Mods“.",
+                       "The labels appear when your pig stands still. You can switch them off under \"Mods\".")),
+            Section(Lang.T("3.0.1: MINENFELD", "3.0.1: MINEFIELD"),
                 Lang.T("Auf dem Remake von Schweinerücken ist das Minenfeld wieder gelb-schwarz markiert.",
                        "On the Ridge remake the minefield is marked in yellow and black again.")),
             Section(Lang.T("NEU IN 3.0: INTRO UND STARTBILDSCHIRM", "NEW IN 3.0: INTRO AND START SCREEN"),

@@ -232,6 +232,7 @@
               <CheckBox x:Name="MapBox" Content="{l:T 'Neue Karte (unten links)', 'New map (bottom left)'}" Click="Map_Click"/>
               <CheckBox x:Name="TeamBarBox" Content="{l:T 'Neuer Teambalken (oben Mitte)', 'New team bar (top centre)'}" Click="TeamBar_Click"/>
               <CheckBox x:Name="PigsBox" Content="{l:T 'Neuer Look der Schweine im Kampf', 'New look of the pigs in battle'}" Click="Pigs_Click"/>
+              <CheckBox x:Name="TagsBox" Content="{l:T 'Neue Anzeige über den Schweinen (Name, Klasse, HP)', 'New labels above the pigs (name, class, HP)'}" Click="Tags_Click"/>
               <Grid Margin="0,10,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="250"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <TextBlock Text="{l:T 'Größe im Spiel', 'Size in the game'}" VerticalAlignment="Center"/>

@@ -39,6 +39,7 @@ Starte das Spiel immer über den FC Launcher, nicht über die alte Verknüpfung.
 - Neues Intro und neue Logos, vom Launcher beim ersten Start aus deinem eigenen Spiel erzeugt (lädt dafür einmalig FFmpeg und Real-ESRGAN, braucht Internet)
 - Neuer Startbildschirm
 - Neuer Look für alle neun Schweineklassen und eine neue Bombenkiste
+- Neue Anzeige über den Schweinen mit Rang, Name und HP-Balken (abschaltbar)
 - Sprinten mit Shift und Ausdauerleiste (abschaltbar)
 - Zeitwarnung: In den letzten 5 Sekunden pulsiert die Zeitanzeige rot (abschaltbar)
 - Kampfmusik des Teams auch im eigenen Zug, danach Feldmusik (ersetzbar durch eine eigene `MUSIC\Feld.mp3`)

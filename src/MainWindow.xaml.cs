@@ -165,6 +165,7 @@ namespace FCLauncher
                     FreeCamBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FreieKamera", 1) != 0;
                     SprintBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "Sprint", 1) != 0;
                     PigsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Grafik", "NeueSchweine", 1) != 0;
+                    TagsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Grafik", "NeueAnzeige", 1) != 0;
                     MouseSlider.Value = OwnValue("MausTempo", 20, 300);
                     MouseText.Text = (int)MouseSlider.Value + " %";
                     ScaleSlider.Value = OwnValue("HudGroesse", 50, 150);
@@ -312,6 +313,7 @@ namespace FCLauncher
 
         void Sprint_Click(object s, RoutedEventArgs e) => SaveOwn("Sprint", SprintBox);
         void Pigs_Click(object s, RoutedEventArgs e) => SaveOwn("NeueSchweine", PigsBox, "Grafik");
+        void Tags_Click(object s, RoutedEventArgs e) => SaveOwn("NeueAnzeige", TagsBox, "Grafik");
 
         void SaveOwn(string key, CheckBox box, string section = "Start")
         {
@@ -473,6 +475,7 @@ namespace FCLauncher
                 start.EnvironmentVariables["FC_REMAKE"] = RemakeBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_MAP"] = window ? "1" : "0";
                 start.EnvironmentVariables["FC_TEAMBAR"] = window ? "1" : "0";
+                start.EnvironmentVariables["FC_TAGS"] = window ? "1" : "0";
                 start.EnvironmentVariables["FC_INVENTORY"] = window && InventoryBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_MENU"] = window && MenuBox.IsChecked == true ? "1" : "0";
                 start.EnvironmentVariables["FC_PAUSE"] = window && PauseBox.IsChecked == true ? "1" : "0";
