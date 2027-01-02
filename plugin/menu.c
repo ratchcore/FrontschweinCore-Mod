@@ -7,6 +7,8 @@
 #include "newclass.h"
 #include "debug.h"
 #include "skin.h"
+#include "campaign.h"
+#include "remake.h"
 
 #define U32(a) (*(volatile DWORD *)(a))
 #define U8(a)  (*(volatile BYTE *)(a))
@@ -84,7 +86,7 @@ static int items(int page) { int i = list_of(page); const FORM *f = form_of(page
 enum { RESULT = 100 };
 typedef struct { int teams, winner, best, button, net, hover, death; int cooked[4], own[4], won[4], bonus[4], total[4], kind[4], nation[4];
                  WCHAR name[4][24], pig[24], title[24]; } TABLE;
-typedef struct { TABLE res; int beta, page, row, pig, career, points, cost, mission, swapping, figure, waiting; WCHAR value[12][20]; WCHAR team[24]; struct { int there, job; WCHAR name[24]; } pigs[8]; } SHOWN;
+typedef struct { TABLE res; int camp, count, line[8]; int beta, page, row, pig, career, points, cost, mission, swapping, figure, waiting; WCHAR value[12][20]; WCHAR team[24]; struct { int there, job; WCHAR name[24]; } pigs[8]; } SHOWN;
 
 static CRITICAL_SECTION lock;
 // "no page" is -1: page 0 is a real one, the question whether to give up a multiplayer game
@@ -116,8 +118,44 @@ static BOOL beta_fits(void) {
     for (int i = 0; i < 4; i++) { DWORD kind = U32(KINDS + 4 * i); if (kind == 0) people++; else if (kind == 1) computers++; else others++; }
     return sturm && people == 2 && computers == 1;
 }
-// the rows of a page that has one line more, which is also the number of that line; else 0
-static int extra_base(int page) { return page == LEVELS && beta_fits() ? 6 : page == MAIN && debug_menu && sturm && all_ranks ? 4 : 0; }
+// The lines of a page that has lines of ours: the game's row of each, or one of ours. Returns their number, 0 for a page as
+// the game has it.
+enum { LINE_TEST = -1, LINE_CAMPAIGN = -2 };
+static int lines_of(int page, int *line) {
+    int n = 0;
+    if (page == MAIN && debug_menu && sturm && all_ranks) { for (int i = 0; i < 4; i++) line[n++] = i; line[n++] = LINE_TEST; }
+    else if (page == LEVELS) {
+        BOOL net = U32(0x51ABC4) != 0 || U32(0x51ABC8) != 0;        // the others would not have the map
+        for (int i = 0; i < 6; i++) { if (i == 4 && !net) line[n++] = LINE_CAMPAIGN; line[n++] = i; }    // above "generate"
+        if (beta_fits()) line[n++] = LINE_TEST;
+        if (n == 6) n = 0;
+    }
+    return n;
+}
+// The list of the campaign's maps is the game's list of a level kind under another name: the game stays on one of its own
+// levels, and its files are swapped when the battle loads (campaign.c).
+static struct { int state, map, row; DWORD since; } camp;      // state: 0 off, 1 the list is being opened, 2 chosen there
+static void end_campaign(void) { camp.state = 0; campaign_chosen = -1; }
+static void choose(DWORD page, int row);
+// Up and down move the game's cursor: the step is taken over for our list, and the cursor goes back to its level
+static void camp_follow(DWORD page) {
+    int row = U32(page + 0xC), rows = U32(page);
+    if (row == camp.row || rows < 2 || row < 0 || row >= rows) return;
+    int step = (row - camp.row + rows) % rows <= rows / 2 ? 1 : -1;
+    camp.map = (camp.map + campaign_count + step) % campaign_count; campaign_chosen = camp.map;
+    choose(page, camp.row);
+}
+// a level of the game that is there for this number of teams
+static int host_row(void) {
+    DWORD kind = U32(0x51AB8C), teams = U8(0x51C568);
+    for (int i = 0; kind < 4 && i < 10; i++) {
+        DWORD entry = LEVEL_TABLE + kind * 320 + i * 32, name = U32(entry);
+        if (name == 719 || name >= 786 || name == RIDGE_NAME) continue;
+        if (teams >= 2 && teams <= 4 && !U32(entry + 0x14 + 4 * (teams - 2))) continue;
+        return i;
+    }
+    return 0;
+}
 static int page_index(DWORD p) {
     DWORD base = U32(PAGES);
     return p && base && p >= base && p - base < 52 * 0x48 && (p - base) % 0x48 == 0 ? (int)((p - base) / 0x48) : NONE;
@@ -231,6 +269,8 @@ static void __attribute__((used)) __cdecl frame_seen(void) {
     int index = -1, rows = 0, row = 0;
     if (p && base && p >= base && p - base < 52 * 0x48 && (p - base) % 0x48 == 0) {
         index = (p - base) / 0x48; rows = U32(p); row = U32(p + 0xC);
+        // A row the list does not have would leave the page to the original menu
+        if (list_of(index) >= 0 && rows == items(index) && (row < 0 || row >= rows)) U32(p + 0xC) = row = 0;
         // Shown at once, also while the game still fades the page in: else the old menu flashes up between two pages
         if ((list_of(index) >= 0 || has_figure(index)) && rows == items(index) && row >= 0 && row < rows) {
             now.page = index; now.row = row;
@@ -240,8 +280,15 @@ static void __attribute__((used)) __cdecl frame_seen(void) {
             if (is_squad(squad_of(index)) && !read_squad(&now)) now.page = NONE;
         }
         if (form_of(index) && row >= 0 && row < items(index)) { now.page = index; now.row = row; if (index == LEVEL_LIST) read_levels(&now); else read_form(&now); }
-        int base_rows = extra_base(index);
-        if (base_rows && now.page == index) { now.beta = 1; if (extra.shown && extra.page == index && extra.at == base_rows && row == extra.row) now.row = base_rows; }
+        now.count = now.page == index ? lines_of(index, now.line) : 0;
+        if (now.count) {
+            now.beta = now.line[now.count - 1] == LINE_TEST;
+            if (extra.shown && extra.page == index && extra.at < now.count && row == extra.row) now.row = extra.at;
+        }
+        if (camp.state == 2 && index == LEVEL_LIST) {
+            now.camp = 1; now.row = camp.map; now.swapping = 0; ZeroMemory(now.value, sizeof now.value);
+            for (int i = 0; i < campaign_count && i < 10; i++) lstrcpynW(now.value[i], campaign_maps[i].name, 20);
+        }
         if (is_name(index) && row >= 0 && row <= 48) {
             now.page = index; now.row = row;
             const BYTE *text = U8(0x51AAFC) ? (const BYTE *)0x51A810 : (const BYTE *)U32(0x51AAF8);   // the old name until it is changed
@@ -249,6 +296,11 @@ static void __attribute__((used)) __cdecl frame_seen(void) {
         }
     }
     if (!test.running && sturm_test && (index == MAIN || index == MANY || index == LEVELS)) end_battle_settings();     // back in the menu
+    if (camp.state == 2 && (index == MAIN || index == MANY || index == LEVELS)) end_campaign();
+    if (camp.state == 1 && index == LEVEL_LIST) {
+        camp.state = 2; camp.map = 0; camp.row = host_row(); campaign_chosen = 0; remake_watch_renderer();
+        note("Kampagnenkarte: Auswahl offen");
+    }
     if (index != last && logged < 60) {
         char text[100]; logged++; last = index;
         wsprintfA(text, "Menue: Seite %d, %d Zeilen, Zeile %d", index, rows, row); note(text);
@@ -317,9 +369,10 @@ static RectF item_box(int page, int i) {
     RectF main = { 134, (list_of(page) >= 0 && list[list_of(page)].question ? 560 : 200) + i * 135.0f, 532, 110 }, team = { 880, 200 + i * 110.0f, 900, 92 }, back = { 880, 880, 300, 76 }, next = { 1460, 880, 320, 76 };
     return i == ITEM_BACK ? back : i == ITEM_NEXT ? next : page != TEAMS ? main : team;
 }
-static int hit(int page, REAL x, REAL y) {
+static int hit(int page, int count, REAL x, REAL y) {        // count: the lines shown, 0 for the game's rows
+    if (!count) count = items(page);
     for (int i = 0; i <= ITEM_NEXT; i++) {
-        if (i == items(page)) { if (!has_figure(page) && !form_of(page)) break; i = ITEM_BACK; }
+        if (i == count) { if (!has_figure(page) && !form_of(page)) break; i = ITEM_BACK; }
         if (i == ITEM_NEXT && page != TEAMS) break;
         RectF b = item_box(page, i);
         if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return i;
@@ -380,19 +433,39 @@ static void begin_test(int mode) {
 static void end_test(const char *why) {
     char text[120]; test.running = 0; wsprintfA(text, "Testspiel: %s (Seite %d)", why, test.page); note(text);
 }
-// The keys of the game walk its own rows: each step is taken over for the one line more that is shown
+// The keys of the game walk its own rows: each step is taken over for the lines as they are shown. On a line of ours the
+// game waits on one of its rows.
+static void go_to(DWORD page, const int *line, int at) {
+    extra.at = at;
+    extra.row = line[at] >= 0 ? line[at] : (int)U32(page + 0xC);
+    choose(page, extra.row);
+}
 static void extra_row(DWORD page) {
-    int index = page_index(page), base = extra_base(index);
-    if (!base) { extra.shown = 0; return; }
+    int index = page_index(page), line[8], n = lines_of(index, line), rows = U32(page);
+    if (!n) { extra.shown = 0; return; }
     int row = U32(page + 0xC);
-    if (row < 0 || row >= base) return;
-    if (!extra.shown || extra.page != index) { extra.shown = 1; extra.page = index; extra.at = extra.row = row; return; }
+    if (row < 0 || row >= rows) return;
+    if (!extra.shown || extra.page != index || extra.at >= n) {
+        extra.shown = 1; extra.page = index; extra.row = row; extra.at = 0;
+        for (int i = 0; i < n; i++) if (line[i] == row) extra.at = i;
+        return;
+    }
     if (row == extra.row) return;
-    int step = row == (extra.row + 1) % base ? 1 : row == (extra.row + base - 1) % base ? -1 : 0;
-    extra.at = step ? (extra.at + base + 1 + step) % (base + 1) : row;
-    int to = extra.at < base ? extra.at : base - 1;
-    if (to != row) choose(page, to);
-    extra.row = to;
+    int step = row == (extra.row + 1) % rows ? 1 : row == (extra.row + rows - 1) % rows ? -1 : 0;
+    if (step) go_to(page, line, (extra.at + n + step) % n);
+    else { extra.row = row; for (int i = 0; i < n; i++) if (line[i] == row) extra.at = i; }
+}
+// A chosen line of ours
+static void take_line(DWORD page, int what) {
+    if (what == LINE_TEST) begin_test(page_index(page) == MAIN ? TEST_DEBUG : TEST_STURM);
+    else {                              // the list of the first kind of team battles, under our name
+        camp.state = 1; camp.since = GetTickCount(); extra.row = 0; choose(page, 0);
+    }
+}
+// the chosen line, if it is one of ours, else 0
+static int our_line(DWORD page) {
+    int line[8], index = page_index(page), n = lines_of(index, line);
+    return n && extra.shown && extra.page == index && extra.at < n && line[extra.at] < 0 && (int)U32(page + 0xC) == extra.row ? line[extra.at] : 0;
 }
 // The page for the choice of a team does not come on this way: nation and pigs of every team are set from here, also of
 // the computer's. The game's own function gives a team its nation with name and pigs.
@@ -440,12 +513,10 @@ static void walk(DWORD page) {
     ((void (__cdecl *)(DWORD))CONFIRM)(U32(CONFIRM_ARG));
 }
 static void __cdecl enter_key(DWORD text) {
-    if (test.running) return;
-    int on_page = page_index(U32(PAGE_ACTIVE)), base = extra_base(on_page);
-    if (base && extra.shown && extra.page == on_page && extra.at == base && (int)U32(U32(PAGE_ACTIVE) + 0xC) == extra.row) {
-        if (U8(STILL)) begin_test(base == 4 ? TEST_DEBUG : TEST_STURM);
-        return;
-    }
+    if (test.running || camp.state == 1) return;
+    DWORD page = U32(PAGE_ACTIVE); int what = our_line(page);
+    if (what) { if (U8(STILL)) take_line(page, what); return; }
+    if (camp.state == 2 && page_index(page) == LEVEL_LIST) camp_follow(page);
     if (U8(STILL)) { late_key = 0; ((void (__cdecl *)(DWORD))CONFIRM)(text); }
     else { late_key = 1; late_since = GetTickCount(); }
 }
@@ -474,22 +545,37 @@ static void __attribute__((used)) __cdecl input_done(void) {
         press[0].waiting = 0; walk(U32(PAGE_ACTIVE)); return;
     }
     do_late_key();
-    extra_row(U32(PAGE_ACTIVE));
+    DWORD active = U32(PAGE_ACTIVE);
+    if (camp.state == 1) {                              // the game drops a confirm until the page stands again
+        press[0].waiting = press[1].waiting = 0;
+        if (page_index(active) != LEVELS || GetTickCount() - camp.since > 5000) end_campaign();
+        else if (U8(STILL) == 1 && GetTickCount() - camp.since > 200) {
+            camp.since = GetTickCount(); ((void (__cdecl *)(DWORD))CONFIRM)(U32(CONFIRM_ARG));
+        }
+        return;
+    }
+    extra_row(active);
+    // the game's cursor stays on the level that lends its place
+    if (camp.state == 2 && page_index(active) == LEVEL_LIST && U8(STILL) == 1) camp_follow(active);
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     BOOL click[2] = { FALSE, FALSE }, front = pid == GetCurrentProcessId();
     POINT p; DWORD page = U32(PAGE_ACTIVE);
     if (!front || current == NONE || !page || !GetCursorPos(&p)) return;
     BOOL moved = p.x != last.x || p.y != last.y; last = p;
-    EnterCriticalSection(&lock); float x = place.x, y = place.y, s = place.s; int on = place.page; LeaveCriticalSection(&lock);
+    EnterCriticalSection(&lock); float x = place.x, y = place.y, s = place.s; int on = place.page, count = shown.count; BOOL campaign = shown.camp; LeaveCriticalSection(&lock);
     if (s <= 0 || on != current) return;
-    int at = hit(on, (p.x - x) / s, (p.y - y) / s), under = at;
+    // Right after a change of page (Esc) the game is on the next one while ours is still shown: a row of the old page must
+    // not be chosen there
+    if (page_index(page) != on) return;
+    if (campaign) count = campaign_count;
+    int at = hit(on, count, (p.x - x) / s, (p.y - y) / s), under = at;
     BOOL still = U8(STILL) == 1;
     for (int i = 0; i < 2; i++) {       // a press is for the page it was made on, and not for much later
         if (!press[i].waiting) continue;
         if (press[i].page != on || GetTickCount() - press[i].since > 2500) InterlockedExchange(&press[i].waiting, 0);
         else if (still && InterlockedExchange(&press[i].waiting, 0)) {
             click[i] = TRUE;
-            if (!i) at = hit(on, (press[i].at.x - x) / s, (press[i].at.y - y) / s);
+            if (!i) at = hit(on, count, (press[i].at.x - x) / s, (press[i].at.y - y) / s);
         }
     }
     // On the squad every change of the row lets the pig go down and another come up: there the pointer only marks, a click
@@ -506,16 +592,22 @@ static void __attribute__((used)) __cdecl input_done(void) {
             if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) { key_down = i ? 0x4D : 0x4B; key_frames = 2; arrow(key_down, TRUE); return; }
         }
     }
-    if (extra_base(on) && extra.shown && extra.page == on) {
-        int base = extra_base(on);
-        POINT c = click[0] ? press[0].at : p;
-        RectF b = item_box(on, base); float px = (c.x - x) / s, py = (c.y - y) / s;
-        if (px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h) {
-            if (click[0] || moved) { choose(page, base - 1); extra.at = base; extra.row = base - 1; SetEvent(changed); }
-            if (click[0]) begin_test(base == 4 ? TEST_DEBUG : TEST_STURM);
-            return;
-        }
-        if (at >= 0 && at < items(on) && (click[0] || moved)) { extra.at = extra.row = at; SetEvent(changed); }
+    if (campaign) {                     // our list: the pointer marks, a click starts the map on the game's level
+        if (at >= 0 && at < campaign_count && (click[0] || moved)) { camp.map = at; campaign_chosen = at; SetEvent(changed); }
+        if (!click[0] || at < 0) return;
+        if (at == ITEM_BACK) { ((void (__cdecl *)(void))BACK)(); return; }
+        choose(page, camp.row); ((void (__cdecl *)(DWORD))CONFIRM)(U32(CONFIRM_ARG));
+        return;
+    }
+    int line[8], n = lines_of(on, line);
+    if (n && extra.shown && extra.page == on) {
+        if (click[0]) at = hit(on, n, (press[0].at.x - x) / s, (press[0].at.y - y) / s);
+        if (at >= 0 && at < n && (click[0] || moved) && at != extra.at) { go_to(page, line, at); SetEvent(changed); }
+        if (!click[0] || at < 0) return;
+        if (at == ITEM_BACK) { ((void (__cdecl *)(void))BACK)(); return; }
+        if (line[at] < 0) take_line(page, line[at]);
+        else if ((int)U32(page + 0xC) == line[at]) ((void (__cdecl *)(DWORD))CONFIRM)(U32(CONFIRM_ARG));
+        return;
     }
     BOOL row = at >= 0 && at < items(on), another = row && (int)U32(page + 0xC) != at;
     if (row && (click[0] || (moved && !squad))) choose(page, at);
@@ -540,6 +632,7 @@ static int __cdecl menu_loop(int argument) {
     int result = ((int (__cdecl *)(int))LOOP)(argument);
     if (test.running) end_test("Menue verlassen, der Kampf beginnt");
     extra.shown = 0;
+    if (camp.state == 1) end_campaign();
     skin_menu(FALSE);
     current = NONE;
     EnterCriticalSection(&lock); shown.page = NONE; LeaveCriticalSection(&lock);
@@ -906,13 +999,15 @@ static void draw_form(const SHOWN *p) {
         panel(90, 50, 1740, 960);
         static const WCHAR *const kind_de[5] = { L"TEAM FRISCHLING", L"TEAM EXPERTE", L"SCHLACHT", L"TEAM METZGER", L"SCHLACHT" },
             *const kind_en[5] = { L"TEAM NOVICE", L"TEAM EXPERT", L"DEATH MATCH", L"TEAM STRATEGY", L"DEATH MATCH" };
-        header(134, 80, p->page == LEVEL_LIST && (DWORD)p->mission < 5 ? pick(kind_de, kind_en, p->mission, 5) : TR(f->title, f->title_en));
+        header(134, 80, p->camp ? TR(L"KAMPAGNEN-MAPS", L"CAMPAIGN MAPS") : p->page == LEVEL_LIST && (DWORD)p->mission < 5 ? pick(kind_de, kind_en, p->mission, 5) : TR(f->title, f->title_en));
         button(item_box(p->page, ITEM_BACK), TR(L"ZURÜCK", L"BACK"), FALSE);
     }
     if (!MOVES) return;
-    for (int i = 0; i < f->rows; i++) {
-        RectF b = item_box(p->page, i); BOOL chosen = i == p->row, valued = f->valued >> i & 1;
-        const WCHAR *label = p->page == LEVEL_LIST ? p->value[i] : TR(f->label[i], f->label_en[i]);
+    for (int i = 0; i < (p->count ? p->count : f->rows); i++) {
+        int of = p->count ? p->line[i] : i;                  // the game's row, or one of our lines
+        RectF b = item_box(p->page, i); BOOL chosen = i == p->row, valued = of >= 0 && (f->valued >> of & 1);
+        const WCHAR *label = of == LINE_TEST ? L"STURMKEILER GAMEPLAY BETA" : of == LINE_CAMPAIGN ? TR(L"KAMPAGNEN-MAPS", L"CAMPAIGN MAPS")
+                           : p->page == LEVEL_LIST ? p->value[i] : TR(f->label[of], f->label_en[of]);
         if (!label[0]) continue;                             // an empty place in the list of levels
         button(b, valued ? L"" : label, chosen);
         if (p->page == LEVEL_LIST && p->swapping >> i & 1) box_shape(b.x, b.y, b.w, b.h, 12, 0xC0211021, 0, 0);     // greyed
@@ -924,9 +1019,10 @@ static void draw_form(const SHOWN *p) {
         write(BOLD, 34, chosen ? 0xFFFFFFFF : 0xFF8A5A80, centred, 1000, b.y, 100, b.h, L"<");
         write(BOLD, 34, chosen ? 0xFFFFFFFF : 0xFF8A5A80, centred, 1520, b.y, 100, b.h, L">");
     }
+    if (p->camp)
+        write(SEMI, 26, 0xFFA9B866, centred, 260, 900, 1400, 40, TR(L"Schauplätze der Kampagne für zwei bis vier Teams", L"Places of the campaign for two to four teams"));
     if (p->beta) {
-        button(item_box(p->page, 6), L"STURMKEILER GAMEPLAY BETA", p->row == 6);
-        write(SEMI, 26, 0xFFA9B866, centred, 260, 800, 1400, 40, TR(L"Testkampf auf Schweinerücken: Grunzkovski und Eisbeine (Spieler), Fish'n'Ribs (CPU)",
+        write(SEMI, 26, 0xFFA9B866, centred, 260, 900, 1400, 40, TR(L"Testkampf auf Schweinerücken: Grunzkovski und Eisbeine (Spieler), Fish'n'Ribs (CPU)",
                                                                L"Test battle on the same map: Piggystroika and Sow-A-Krauts (players), Tommy's Trotters (CPU)"));
     }
 }

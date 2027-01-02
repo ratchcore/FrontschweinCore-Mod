@@ -6,15 +6,18 @@
 // game's random number next to it goes too: its result is not used, and a person's turn must not draw one more than in
 // the game without the mod (network games).
 //
-// The computer's tune plays to its end. A person's tune stops as soon as the pig fires: fire is pressed while the turn
-// runs, the power bar appears, or the retreat after a shot has begun. The calls that start the tune tell when there is
-// one to stop: a turn does not always go through "ready" first.
+// The computer's tune plays to its end. A person's tune stops when the pig says its line for what ends the turn (a shot,
+// the charging of one, passing). The game opens the file of a line when it is spoken, so the mod listens to the files
+// that are opened. The retreat after a shot and the end of the turn stop it in any case, and with speech switched off the
+// letting go of the power bar does. The calls that start the tune tell when there is one to stop: a turn does not always
+// go through "ready" first.
 //
 // After the tune a person's turn can go on with a piece of the player's own: MUSIC\Feld.mp3 in the game folder, repeated
-// until the pig fires or the turn ends in another way. The mod brings no such file; without it nothing plays.
+// until the pig has fired or the turn ends in another way. The mod brings no such file; without it nothing plays.
 #include "hud.h"
 #include "debug.h"
 #include <mmsystem.h>
+#include "live.h"
 
 #define U32(a) (*(volatile DWORD *)(a))
 #define GAME       U32(0x537F24)
@@ -31,10 +34,67 @@ typedef void (__attribute__((thiscall)) *STOP)(void *);
 typedef int (__attribute__((thiscall)) *PLAY)(void *, int, int, int, int, int);
 typedef int (__attribute__((thiscall)) *KIND)(void *);
 
+#ifndef FC_DLL
 static BOOL active;
 static BYTE (__cdecl *read_keys)(BYTE *);
+#endif
 
 static BOOL armed;              // a person's turn with its tune
+
+// ---- the pig's lines ----
+// speech\\sku1\\pig08\\08RU0202.wav: pig, language, kind of line (01: the turn begins), which one. The count of the other
+// kinds goes into the environment, where a later copy of this code (live.h) finds it too.
+typedef HANDLE (WINAPI *OPENW)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+static OPENW open_next;
+
+static BOOL like(const WCHAR *a, const char *b) {
+    for (; *b; a++, b++) if ((*a | 32) != (*b | 32)) return FALSE;
+    return TRUE;
+}
+static DWORD number_of(const char *name) {
+    char text[16]; DWORD n = GetEnvironmentVariableA(name, text, sizeof text), value = 0;
+    for (DWORD i = 0; i < n && n < sizeof text; i++) value = value * 10 + text[i] - '0';
+    return value;
+}
+static void number_to(const char *name, DWORD value) {
+    char text[16]; wsprintfA(text, "%u", (unsigned)value); SetEnvironmentVariableA(name, text);
+}
+static HANDLE WINAPI file_opened(LPCWSTR path, DWORD a, DWORD b, LPSECURITY_ATTRIBUTES c, DWORD d, DWORD e, HANDLE f) {
+    int n = path ? lstrlenW(path) : 0;
+    // ...\pigNN\NNxxKKVV.wav
+    if (n > 19 && like(path + n - 4, ".wav") && path[n - 13] == '\\' && like(path + n - 18, "pig") &&
+        !(path[n - 8] == '0' && path[n - 7] == '1'))
+        number_to("FC_SPRUCH", number_of("FC_SPRUCH") + 1);
+    return open_next(path, a, b, c, d, e, f);
+}
+// Once per process, by whichever copy comes first
+static void hear_lines(void) {
+    static BOOL tried; DWORD old;
+    if (tried) return;
+    tried = TRUE;
+    if (number_of("FC_HOERT") == GetCurrentProcessId()) return;
+    static const BYTE first[] = { 0x8B, 0xFF, 0x55, 0x8B, 0xEC };
+    BYTE *site = (BYTE *)GetProcAddress(GetModuleHandleA("kernelbase.dll"), "CreateFileW");
+    if (!site) return;
+    if (*site == 0xE9) open_next = (OPENW)(site + 5 + *(DWORD *)(site + 1));        // somebody listens already: go in front
+    else {
+        for (int i = 0; i < 5; i++) if (site[i] != first[i]) return;
+        BYTE *start = VirtualAlloc(NULL, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        if (!start) return;
+        CopyMemory(start, site, 5); start[5] = 0xE9; *(DWORD *)(start + 6) = (DWORD)site + 5 - (DWORD)start - 10;
+        open_next = (OPENW)start;
+    }
+    // this code stays for as long as the game runs
+    HMODULE self;
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCSTR)file_opened, &self)) return;
+    if (!VirtualProtect(site, 5, PAGE_EXECUTE_READWRITE, &old)) return;
+    BYTE jump[5] = { 0xE9 }; *(DWORD *)(jump + 1) = (DWORD)file_opened - (DWORD)site - 5;
+    CopyMemory(site, jump, 5);
+    VirtualProtect(site, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), site, 5);
+    number_to("FC_HOERT", GetCurrentProcessId());
+    note("Kampfmusik: hoert auf die Sprueche der Schweine");
+}
 
 // ---- the player's own piece ----
 static const WORD length[24] = {        // of the tunes, tracks 3 to 26, in tenths of a second
@@ -95,7 +155,7 @@ static void piece_tick(DWORD state, DWORD player, int passed) {
 static BOOL person(DWORD player) { return player && ((KIND)U32(U32(player) + 0x18))((void *)player) != COMPUTER; }
 
 // In place of the three calls that start a turn's tune
-static int __attribute__((thiscall)) turn_tune(void *sound, int number, int volume, int a, int b, int c) {
+int music_turn(void *sound, int number, int volume, int a, int b, int c) {
     DWORD game = GAME;
     piece_stop();
     armed = game && person(U32(game + 0x4FC));
@@ -105,21 +165,25 @@ static int __attribute__((thiscall)) turn_tune(void *sound, int number, int volu
 }
 
 // In place of the call that starts the tune after a battle
-static int __attribute__((thiscall)) end_tune(void *sound, int number, int volume, int a, int b, int c) {
+int music_after(void *sound, int number, int volume, int a, int b, int c) {
     armed = FALSE;
     piece_stop();
     return ((PLAY)PLAY_TUNE)(sound, number, volume, a, b, c);
 }
 
 // Once per tick, in the game's thread; keys: the keyboard as the game gets it, or NULL
-void music_tick(const BYTE *keys) {
-    debug_tick();
-    static BOOL held, bar_shown;        // fire and the power bar in the tick before
-    static DWORD last_state, last_tick;
+void music_step(const BYTE *keys) {
+    static BOOL charged;                 // the power bar has been up in this turn: the shot comes when it is let go
+    static DWORD last_state, last_tick, lines;
+    hear_lines();
+    volume_tick();
+    DWORD said = number_of("FC_SPRUCH");
+    BOOL line_said = said != lines;
+    lines = said;
     DWORD game = GAME, time = GetTickCount();
     int passed = time - last_tick > 500 ? 0 : (int)(time - last_tick);     // not the time a battle was loading
     last_tick = time;
-    if (!active || MAIN_MENU || !game) { armed = FALSE; piece_stop(); return; }
+    if (MAIN_MENU || !game) { armed = FALSE; piece_stop(); return; }
     DWORD state = U32(game + 0x510), player = U32(game + 0x4FC), hud = HUD;
     BOOL mine = person(player);
     BOOL fire = (U32(game + 0x440) & FIRE_BIT) != 0;
@@ -128,19 +192,42 @@ void music_tick(const BYTE *keys) {
         if (key < 256 && (keys[key] & 0x80)) fire = TRUE;
     }
     BOOL bar = hud && *(const volatile BYTE *)(hud + 0xC68);
-    // the press that says "ready" is still held when the turn begins, and the weapon menu takes fire for choosing
-    BOOL running = last_state == TURN_RUNS && state != WEAPON_MENU;
-    if (!mine) { armed = FALSE; piece_stop(); }
-    else if ((running && ((fire && !held) || (bar && !bar_shown))) || state == RETREAT) {
+    // With speech on the pig's line tells it. Without, a weapon with a power bar fires when fire is let go or the bar
+    // goes (full), every other one shows it by the retreat that begins, or by the turn that is over.
+    BOOL talks = SOUND && *(const volatile BYTE *)(SOUND + 0x18) && number_of("FC_HOERT") == GetCurrentProcessId();
+    BOOL acting = state == TURN_RUNS || state == JUMPING;
+    if (acting && bar) charged = TRUE;
+    BOOL let_go = !talks && acting && charged && (!fire || !bar);
+    BOOL spoken = talks && line_said;
+    BOOL over = last_state == TURN_RUNS && !acting && state != WEAPON_MENU && state != PAUSE && state != ASKING;
+    if (!mine) { armed = FALSE; charged = FALSE; piece_stop(); }
+    else if (spoken || let_go || over || state == RETREAT) {
         if (armed && SOUND) {
+            char line[96];
+            const char *why = spoken ? "Spruch" : let_go ? "Kraft losgelassen" : "Rueckzug oder Zugende";
             ((STOP)STOP_MUSIC)((void *)SOUND);
-            note("Kampfmusik: beim Schuss angehalten");
+            wsprintfA(line, "Kampfmusik: angehalten (%s, Zustand %u)", why, state);
+            note(line);
         }
-        armed = FALSE;
+        armed = FALSE; charged = FALSE;
         piece_end(state);
     }
     if (mine) piece_tick(state, player, passed);
-    held = fire; bar_shown = bar; last_state = state;
+    last_state = state;
+}
+
+void music_quiet(void) { armed = FALSE; piece_stop(); }
+
+#ifndef FC_DLL
+static int __attribute__((thiscall)) turn_tune(void *sound, int number, int volume, int a, int b, int c) {
+    return live_turn(sound, number, volume, a, b, c);
+}
+static int __attribute__((thiscall)) end_tune(void *sound, int number, int volume, int a, int b, int c) {
+    return live_after(sound, number, volume, a, b, c);
+}
+void music_tick(const BYTE *keys) {
+    debug_tick();
+    if (active) live_step(keys);
 }
 
 static BYTE __cdecl keys_read(BYTE *keys) {
@@ -205,3 +292,4 @@ void start_music(void) {
     active = TRUE;
     note("Kampfmusik: auch im eigenen Zug");
 }
+#endif

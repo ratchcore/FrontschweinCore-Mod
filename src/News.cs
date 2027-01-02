@@ -14,19 +14,31 @@ namespace FCLauncher
     /// </summary>
     public static class News
     {
-        public const string Version = "3.0.2";
+        public const string Version = "3.1.0";
 
         public static string GreetingTitle => Lang.T("Grunz, Kamerad!", "Oink, comrade!");
 
         public static string Greeting => Lang.T(
             "Schön, dass du wieder im Schlammloch bist. Stell die Stiefel an die Seite und schnapp dir eine Blechtasse, hier kommt der Lagebericht von der Front. "
-            + "Version 3.0 ist da: neues Intro, neuer Startbildschirm, neu eingekleidete Schweine und endlich Beine zum Rennen. Viel Spaß beim Lesen und noch mehr beim Ballern!",
+            + "Version 3.1 ist da: neues Wasser zum Schwimmen, zwei Kampagnen-Maps im Mehrspieler und ein eigener Regler für die Musik. Viel Spaß beim Lesen und noch mehr beim Ballern!",
             "Good to have you back in the mud. Park your boots, grab a tin mug, here is the report from the front. "
-            + "Version 3.0 is here: a new intro, a new start screen, freshly dressed pigs and at last some legs for running. Enjoy the read, and enjoy the shooting even more!");
+            + "Version 3.1 is here: new water to swim in, two campaign maps in multiplayer and a volume slider for the music. Enjoy the read, and enjoy the shooting even more!");
 
         public static List<NewsSection> Sections() => new List<NewsSection>
         {
-            Section(Lang.T("NEU IN 3.0.2: ANZEIGE ÜBER DEN SCHWEINEN", "NEW IN 3.0.2: LABELS ABOVE THE PIGS"),
+            Section(Lang.T("NEU IN 3.1: WASSER", "NEW IN 3.1: WATER"),
+                Lang.T("Klares Wasser wie auf der PlayStation: Die Schweine schwimmen darin und liegen bläulich unter der Oberfläche. Giftwasser ist grün.",
+                       "Clear water as on the PlayStation: pigs swim in it and show bluish below the surface. Poisonous water is green."),
+                Lang.T("Abschaltbar unter „Mods“.", "You can switch it off under \"Mods\".")),
+            Section(Lang.T("NEU IN 3.1: KAMPAGNEN-MAPS", "NEW IN 3.1: CAMPAIGN MAPS"),
+                Lang.T("Estu und die letzte Mission (Final) jetzt im Mehrspieler, mit Startplätzen für bis zu vier Teams.",
+                       "Estu and the final mission can now be played in multiplayer, with starting places for up to four teams."),
+                Lang.T("Zu finden auf der Levelseite über „Erzeugen“.", "Find them on the level page above Generate.")),
+            Section(Lang.T("NEU IN 3.1: MUSIK", "NEW IN 3.1: MUSIC"),
+                Lang.T("Im Pausenmenü gibt es den Regler „Musik“. Die Kampfmusik hört erst auf, wenn dein Schwein seinen Spruch sagt.",
+                       "The pause menu has a \"Music\" slider. The battle music only stops when your pig says its line."),
+                Lang.T("Sprinten geht nur noch mit Shift, nicht mehr mit der Leertaste.", "Sprinting is Shift only now, no longer the space bar.")),
+            Section(Lang.T("3.0.2: ANZEIGE ÜBER DEN SCHWEINEN", "3.0.2: LABELS ABOVE THE PIGS"),
                 Lang.T("Rang und Name stehen groß über jedem Schwein, darunter ein HP-Balken in Teamfarbe. Ab 25 % pulsiert er rot.",
                        "Rank and name stand large above every pig, with an HP bar in team colour below. From 25 % down it pulses red."),
                 Lang.T("Die Anzeige erscheint, wenn dein Schwein steht. Abschaltbar unter „Mods“.",

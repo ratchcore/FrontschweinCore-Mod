@@ -17,7 +17,9 @@
 #define TEXT_CALL   0x431290        // call [0x538188], cdecl(text record), text at + 4
 #define TEXT_POINTER 0x538188
 
-typedef struct { BOOL open; int row, volume, effects, speech, campaign, asking, yes, network, sound; } PAUSED;
+typedef struct { BOOL open; int row, volume, effects, speech, campaign, asking, yes, network, sound, music; } PAUSED;
+
+volatile int pause_music_row;
 
 // ---- in the game's thread ----
 static CRITICAL_SECTION lock;
@@ -34,6 +36,9 @@ static void __attribute__((thiscall)) pause_drawn(void *hud) {
     now.open = TRUE; now.row = U8(game + 0x475); now.asking = U8(game + 0x474) == 1; now.yes = U8(game + 0x476) == 1;
     now.network = U8(game + 0x320) != 0; now.campaign = CAMPAIGN == 1;
     now.sound = U8(sound + 0xD) != 0; now.volume = U16(sound + 0x14); now.effects = U16(sound + 0x1A); now.speech = U8(sound + 0x18) != 0;
+    now.music = setting(SIZE_MUSIC);
+    if (now.row != 1) pause_music_row = 0;              // the game chose something else
+    if (pause_music_row) now.row = 5;                   // MUSIC below
     EnterCriticalSection(&lock);
     BOOL differs = !same((const BYTE *)&shown, (const BYTE *)&now, sizeof now) || GetTickCount() - last_call > 150;
     CopyMemory(&shown, &now, sizeof now);
@@ -78,8 +83,8 @@ static BOOL replace_calls(void) {
 #define ROW_W  928
 #define BAR_X  122                  // 20 parts of the volume, 5 % each
 #define BAR_STEP 34.8f
-enum { GO_ON, VOLUME, EFFECTS, SPEECH, QUIT, ROWS };
-static const struct { REAL y, h; } row[ROWS] = { { 200, 112 }, { 334, 152 }, { 508, 152 }, { 682, 112 }, { 816, 112 } }, answer = { 560, 150 };
+enum { GO_ON, VOLUME, EFFECTS, SPEECH, QUIT, MUSIC, ROWS };   // the first five as the game numbers them
+static const struct { REAL y, h; } row[ROWS] = { { 196, 92 }, { 296, 136 }, { 584, 136 }, { 728, 92 }, { 828, 92 }, { 440, 136 } }, answer = { 560, 150 };
 #define ANSWER_W 446
 static REAL answer_x(int yes) { return yes ? ROW_X : ROW_X + ROW_W - ANSWER_W; }
 
@@ -113,13 +118,13 @@ static void draw_volume(int i, int value, const PAUSED *p) {
     BOOL selected = p->row == i; WCHAR s[16]; REAL y = row[i].y, w; RectF b = { BAR_X - 6, y + 16, 640, 60 }, r = { ROW_X + ROW_W - 330, y + 20, 296, 60 };
     static GP left; if (!left && !GdipCreateStringFormat(0x1000, 0, &left)) GdipSetStringFormatLineAlign(left, 0);
     field(ROW_X, y, ROW_W, row[i].h, selected, FALSE);
-    text(BOLD, 42, selected ? 0xFFFFFFFF : 0xFFC58BB0, left, b, i == VOLUME ? TR(L"LAUTSTÄRKE GESAMT", L"MASTER VOLUME") : TR(L"EFFEKTE", L"EFFECTS"));
-    if (p->sound) wsprintfW(s, L"%d %%", value); else lstrcpyW(s, TR(L"KEIN TON", L"NO SOUND"));
+    text(BOLD, 42, selected ? 0xFFFFFFFF : 0xFFC58BB0, left, b, i == VOLUME ? TR(L"LAUTSTÄRKE GESAMT", L"MASTER VOLUME") : i == MUSIC ? TR(L"MUSIK", L"MUSIC") : TR(L"EFFEKTE", L"EFFECTS"));
+    if (p->sound || i == MUSIC) wsprintfW(s, L"%d %%", value); else lstrcpyW(s, TR(L"KEIN TON", L"NO SOUND"));
     text(SEMI, 38, selected ? 0xFFB4CC78 : 0xFF8FA65A, right, r, s);
     w = BAR_STEP - 9;
     for (int k = 0; k < 20; k++) {
-        GP path = rounded(BAR_X + k * BAR_STEP * 856 / 696, y + 88, w * 856 / 696, 38, 5), brush;
-        BOOL on = p->sound && value >= (k + 1) * 5;
+        GP path = rounded(BAR_X + k * BAR_STEP * 856 / 696, y + 82, w * 856 / 696, 38, 5), brush;
+        BOOL on = (p->sound || i == MUSIC) && value >= (k + 1) * 5;
         if (!GdipCreateSolidFill(on ? selected ? 0xFFFF2E93 : 0xFFA82A68 : 0xFF43263F, &brush)) { GdipFillPath(g, brush, path); GdipDeleteBrush(brush); }
         GdipDeletePath(path);
     }
@@ -142,7 +147,7 @@ static void draw_page(const PAUSED *p) {
         for (int i = 0; i < ROWS; i++) {
             BOOL selected = i == p->row;
             if (selected != pass) continue;
-            if (i == VOLUME || i == EFFECTS) { draw_volume(i, i == VOLUME ? p->volume : p->effects, p); continue; }
+            if (i == VOLUME || i == EFFECTS || i == MUSIC) { draw_volume(i, i == VOLUME ? p->volume : i == MUSIC ? p->music : p->effects, p); continue; }
             field(ROW_X, row[i].y, ROW_W, row[i].h, selected, TRUE);
             label(50, ROW_X, row[i].y, ROW_W, row[i].h, selected, i == SPEECH && p->network ? 0xFF6B4A64 : 0xFFC58BB0,
                   i == GO_ON ? TR(L"WEITER", L"CONTINUE") : i == QUIT ? quit : p->speech ? TR(L"SPRACHE: AN", L"SPEECH: ON") : TR(L"SPRACHE: AUS", L"SPEECH: OFF"));
@@ -173,7 +178,7 @@ int pause_hit(POINT at, int *percent) {
         for (int yes = 0; yes < 2; yes++) if (x >= answer_x(yes) && x < answer_x(yes) + ANSWER_W && y >= answer.y && y < answer.y + answer.h) return PAUSE_NO + yes;
         return -1;
     }
-    for (int i = 0; i < ROWS; i++) if (x >= ROW_X && x < ROW_X + ROW_W && y >= row[i].y - 11 && y < row[i].y + row[i].h + 11) return i;
+    for (int i = 0; i < ROWS; i++) if (x >= ROW_X && x < ROW_X + ROW_W && y >= row[i].y - 4 && y < row[i].y + row[i].h + 4) return i == MUSIC ? PAUSE_MUSIC : i;
     return -1;
 }
 

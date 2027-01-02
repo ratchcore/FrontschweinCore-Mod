@@ -40,6 +40,9 @@ Starte das Spiel immer über den FC Launcher, nicht über die alte Verknüpfung.
 - Neuer Startbildschirm
 - Neuer Look für alle neun Schweineklassen und eine neue Bombenkiste
 - Neue Anzeige über den Schweinen mit Rang, Name und HP-Balken (abschaltbar)
+- Neues Wasser, in dem die Schweine schwimmen; Giftwasser ist grün (abschaltbar)
+- Mehrspieler auf den Kampagnen-Maps Estu und Final
+- Eigener Lautstärkeregler für die Musik im Pausenmenü
 - Sprinten mit Shift und Ausdauerleiste (abschaltbar)
 - Zeitwarnung: In den letzten 5 Sekunden pulsiert die Zeitanzeige rot (abschaltbar)
 - Kampfmusik des Teams auch im eigenen Zug, danach Feldmusik (ersetzbar durch eine eigene `MUSIC\Feld.mp3`)

@@ -8,6 +8,8 @@
 #include "remake.h"
 #include "remake_paint.h"
 #include "gdip.h"
+#include "water.h"
+#include "campaign.h"
 
 #define U32(a) (*(volatile DWORD *)(a))
 #define TEAMS          0x5206F0     // 1: the campaign
@@ -16,11 +18,14 @@ typedef struct { UINT w, h; INT stride, format; BYTE *pixels; UINT_PTR reserved;
 G(GdipBitmapLockBits, GP, const void *, UINT, INT, BITS *) G(GdipBitmapUnlockBits, GP, BITS *)
 typedef HANDLE (WINAPI *OPEN)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 static OPEN open_file;              // the real one
+static BOOL take_over(HMODULE module);
 static HMODULE us;
 static int on;
 static int ridge;                   // the map loaded last is ours, in a battle of several players
 
 int remake_on(void) { return on; }
+// the renderer loads after the start and may open a map's textures itself
+void remake_watch_renderer(void) { if (open_file) take_over(GetModuleHandleA("_d3d.dll")); }
 int remake_ground(void) { return ridge; }
 
 // ---- the materials ----
@@ -105,9 +110,20 @@ static BOOL remade(const char *path, BOOL things_wanted, char *to) {
     return ok;
 }
 static HANDLE WINAPI opened(LPCSTR path, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES security, DWORD how, DWORD flags, HANDLE like) {
-    char other[MAX_PATH];
+    char other[MAX_PATH], campaign[MAX_PATH];
     if (path && how == OPEN_EXISTING && !(access & GENERIC_WRITE)) {
+        const char *instead = campaign_path(path, campaign, open_file);     // a map of the campaign in place of a level
+        if (instead) path = instead;
+        if (!on) {
+            if (instead) {
+                char text[80]; int end = lstrlenA(instead); while (end && instead[end - 1] != '\\') end--;
+                wsprintfA(text, "Kampagnenkarte: geoeffnet %.40s", instead + end); note(text);
+            }
+            if (has(path, "maps\\") && has(path, ".pmg")) water_map(path);
+            return open_file(path, access, share, security, how, flags, like);
+        }
         BOOL map = has(path, "maps\\"), pmg = map && has(path, ".pmg"), pog = map && has(path, ".pog");
+        if (pmg) water_map(path);
         if (pmg || pog || (map && has(path, ".ptg"))) {
             ridge = has(path, "maps\\ridge.") && U32(TEAMS) != 1;
         }
@@ -137,10 +153,10 @@ static BOOL take_over(HMODULE module) {
 }
 void start_remake(HMODULE self) {
     char v[4];
-    if (GetEnvironmentVariableA("FC_REMAKE", v, sizeof v) != 1 || v[0] != '1') return;
-    us = self; on = 1;
+    us = self; on = GetEnvironmentVariableA("FC_REMAKE", v, sizeof v) == 1 && v[0] == '1';
+    // the hook is also needed without the remake: campaign.c and water.c
     open_file = (OPEN)(void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateFileA");
     int taken = take_over(GetModuleHandleA(NULL));
     taken += take_over(GetModuleHandleA("msvcrt.dll"));
-    note(taken ? "Remake: Schweineruecken ist an" : "Remake: CreateFileA nicht gefunden, Licht und Baeume bleiben alt");
+    if (on) note(taken ? "Remake: Schweineruecken ist an" : "Remake: CreateFileA nicht gefunden, Licht und Baeume bleiben alt");
 }

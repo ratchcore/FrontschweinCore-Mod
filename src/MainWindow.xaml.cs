@@ -165,6 +165,7 @@ namespace FCLauncher
                     FreeCamBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "FreieKamera", 1) != 0;
                     SprintBox.IsChecked = new IniFile(game.OwnIni).GetInt("Start", "Sprint", 1) != 0;
                     PigsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Grafik", "NeueSchweine", 1) != 0;
+                    WaterBox.IsChecked = new IniFile(game.OwnIni).GetInt("Grafik", "WasserNeu", 1) != 0;
                     TagsBox.IsChecked = new IniFile(game.OwnIni).GetInt("Grafik", "NeueAnzeige", 1) != 0;
                     MouseSlider.Value = OwnValue("MausTempo", 20, 300);
                     MouseText.Text = (int)MouseSlider.Value + " %";
@@ -313,6 +314,7 @@ namespace FCLauncher
 
         void Sprint_Click(object s, RoutedEventArgs e) => SaveOwn("Sprint", SprintBox);
         void Pigs_Click(object s, RoutedEventArgs e) => SaveOwn("NeueSchweine", PigsBox, "Grafik");
+        void Water_Click(object s, RoutedEventArgs e) => SaveOwn("WasserNeu", WaterBox, "Grafik");
         void Tags_Click(object s, RoutedEventArgs e) => SaveOwn("NeueAnzeige", TagsBox, "Grafik");
 
         void SaveOwn(string key, CheckBox box, string section = "Start")

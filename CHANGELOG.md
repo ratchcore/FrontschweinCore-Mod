@@ -1,3 +1,13 @@
+# 3.1.0
+
+- Neues Wasser nach dem Vorbild der PlayStation-Fassung: klares Wasser mit Lichtnetz, in dem die Schweine schwimmen und bläulich unter der Oberfläche liegen; Giftwasser ist grün (abschaltbar im Launcher unter Mods)
+- Kampagnen-Maps: Estu und die letzte Mission (Final) jetzt im Mehrspieler, mit Startplätzen für bis zu vier Teams (Levelseite, über „Erzeugen“)
+- Neuer Regler „Musik“ im Pausenmenü; „Lautstärke gesamt“ regelt die Musik jetzt mit
+- Die Kampfmusik hört erst auf, wenn dein Schwein seinen Spruch zum Zugende sagt, nicht schon beim ersten Klick
+- Das Gewehr sieht im Inventar wie ein Einzellader aus
+- Behoben: Die Leertaste sprintet nicht mehr, nur Shift
+- Behoben: Nach Esc im Mehrspieler-Menü erschien manchmal wieder das alte Menü
+
 # 3.0.2
 
 - Neue Anzeige über den Schweinen: leuchtender Rang, großer Name, HP-Balken in Teamfarbe mit rotem Warnpuls ab 25 %. Sie erscheint, wenn das Schwein steht, und ist auch in der Ferne lesbar (abschaltbar im Launcher unter Mods)

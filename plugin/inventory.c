@@ -5,6 +5,7 @@
 // what the menu shows. A thread of its own draws that into a window above the game, like the FPS display.
 // If anything is missing, the call is left alone and the original menu appears.
 #include "hud.h"
+#include "live.h"
 #include "draw.h"
 #include "names.h"
 
@@ -189,6 +190,14 @@ BOOL inventory_middle(POINT *p) {
     p->x = r.left + (int)((CELL_X(chosen) + CELL_W / 2) * (r.right - r.left) / WIDTH); p->y = r.top + (int)((CELL_Y(chosen) + CELL_H / 2) * (r.bottom - r.top) / HEIGHT);
     return TRUE;
 }
+// A running test build may bring new icons (live.h)
+static BOOL new_icons(void) {
+#ifdef FC_LIVE
+    static HMODULE from; GP made; HMODULE now = live_module;
+    if (now && now != from) { from = now; if (load_picture(now, 15, &made)) { picture[ICONS] = made; return TRUE; } }
+#endif
+    return FALSE;
+}
 static DWORD WINAPI inventory_thread(LPVOID self) {
     WNDCLASSA wc = { 0 }; MSG msg; static SHEET empty, page; static MENU drawn, now; BOOL valid = FALSE; int opened = 0;
     if (!load_pictures(self)) { note("Inventar: Bilder oder GDI+ fehlen, das Original bleibt"); return 0; }
@@ -228,6 +237,7 @@ static DWORD WINAPI inventory_thread(LPVOID self) {
         if (!fits || !now.open || GetTickCount() - last_call > 400) { place_menu(0, 0, 0, 0); if (IsWindowVisible(box)) ShowWindow(box, SW_HIDE); continue; }
         ClientToScreen(owner, &p);
         p.x += r.right - size.cx - r.bottom / 40; p.y += (r.bottom - size.cy) / 2;
+        if (new_icons()) valid = FALSE;
         if (!valid || !equal(&now, &drawn)) {
             sheet_copy(&page, &empty);
             g = page.graphics; draw_menu(&now); GdipFlush(g, 1);

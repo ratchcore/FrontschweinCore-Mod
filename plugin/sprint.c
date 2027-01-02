@@ -10,9 +10,8 @@
 #define U32(a) (*(volatile DWORD *)(a))
 #define U8(a)  (*(volatile BYTE *)(a))
 
-#define EXTRA .6f           // added to every step
-#define RUN_MS 4000         // a full bar lasts this long
-#define REFILL_MS 12000     // and is full again after this long
+// FrontschweinCore.ini, [Sprint], looked at once a second, so that they can be tried while the game runs:
+// Tempo: added to every step, in percent; Dauer: a full bar lasts this many ms; Erholung: and is full again after this many
 #define RECOVER 200         // of 1000: after running empty it takes this much before the next sprint
 #define LONGEST 95.0f       // an ordinary step is about 60 along an axis; never add more than a part of this
 #define JUMP_LIMIT 200.0f   // a larger change in one tick is not a step
@@ -25,11 +24,28 @@ static volatile DWORD last_on;                         // tick of the last "show
 
 static float positive(float v) { return v < 0 ? -v : v; }
 
+static float extra = .6f; static int run_ms = 4000, refill_ms = 12000;
+static void values(DWORD now) {
+    static char path[MAX_PATH]; static DWORD looked;
+    if (!path[0]) {
+        DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH - 24);
+        while (n && path[n - 1] != '\\') n--;
+        lstrcpyA(path + n, "FrontschweinCore.ini");
+    } else if (now - looked < 1000) return;
+    looked = now;
+    int tempo = GetPrivateProfileIntA("Sprint", "Tempo", 60, path), run = GetPrivateProfileIntA("Sprint", "Dauer", 4000, path),
+        refill = GetPrivateProfileIntA("Sprint", "Erholung", 12000, path);
+    extra = (tempo < 0 || tempo > 200 ? 60 : tempo) / 100.0f;
+    run_ms = run < 500 || run > 60000 ? 4000 : run;
+    refill_ms = refill < 500 || refill > 60000 ? 12000 : refill;
+}
+
 void sprint_tick(DWORD game, DWORD pig, BOOL fresh_turn, BOOL may, BOOL walking, BOOL shift) {
     static DWORD last, known_pig; static int fill = 1000000;      // thousandths of the bar times 1000
     static float x, z; static int phase; static BOOL known;       // as left in the last tick
     DWORD now = GetTickCount(), passed = now - last; last = now;
     if (passed > 100) passed = 100;
+    values(now);
     DWORD body = pig ? U32(pig + 0x18) : 0;
     if (pig != known_pig || fresh_turn) { fill = 1000000; tired = 0; }
     if (pig != known_pig) { known_pig = pig; known = FALSE; }
@@ -40,15 +56,15 @@ void sprint_tick(DWORD game, DWORD pig, BOOL fresh_turn, BOOL may, BOOL walking,
     if (known && sprint) {
         float dx = *at_x - x, dz = *at_z - z, size = positive(dx) + positive(dz);
         if (size >= .5f && size < JUMP_LIMIT) {
-            float part = size > LONGEST ? EXTRA * LONGEST / size : EXTRA;
+            float part = size > LONGEST ? extra * LONGEST / size : extra;
             *at_x += dx * part; *at_z += dz * part;
         }
         int turned = (((int)U32(pig + PHASE) - phase + 2048) & 0xFFF) - 2048;
-        if (turned && turned < PHASE_LIMIT && turned > -PHASE_LIMIT) U32(pig + PHASE) = (U32(pig + PHASE) + (int)(turned * EXTRA)) & 0xFFF;
+        if (turned && turned < PHASE_LIMIT && turned > -PHASE_LIMIT) U32(pig + PHASE) = (U32(pig + PHASE) + (int)(turned * extra)) & 0xFFF;
     }
     x = *at_x; z = *at_z; phase = (int)U32(pig + PHASE); known = TRUE;
-    if (sprint) { fill -= (int)passed * (1000000 / RUN_MS); if (fill <= 0) { fill = 0; tired = 1; } }
-    else { fill += (int)passed * (1000000 / REFILL_MS); if (fill > 1000000) fill = 1000000; }
+    if (sprint) { fill -= (int)passed * (1000000 / run_ms); if (fill <= 0) { fill = 0; tired = 1; } }
+    else { fill += (int)passed * (1000000 / refill_ms); if (fill > 1000000) fill = 1000000; }
     if (tired && fill >= RECOVER * 1000) tired = 0;
     running = sprint; left = fill / 1000;
     static BOOL told;

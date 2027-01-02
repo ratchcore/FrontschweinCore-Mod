@@ -81,12 +81,15 @@ static BOOL menu_choose(DWORD game, int cell) {
 // The new pause menu: chooses what is under the pointer and returns it
 static int dragging = -1;                   // the volume that follows the pointer while the button is held
 static void set_volume(int which, int percent) {
-    if (SOUND) ((SET_VOLUME)(which == PAUSE_VOLUME ? SET_ALL : SET_EFFECTS))((void *)SOUND, percent);
+    if (which == PAUSE_MUSIC) change_setting(SIZE_MUSIC, percent);
+    else if (SOUND) ((SET_VOLUME)(which == PAUSE_VOLUME ? SET_ALL : SET_EFFECTS))((void *)SOUND, percent);
 }
 static int pause_choose(DWORD game, int *percent) {
     POINT p; int hit;
     if (!GetCursorPos(&p) || (hit = pause_hit(p, percent)) < 0) return -1;
-    if ((hit >= PAUSE_NO) != (U8(game + 0x474) == 1)) return -1;        // the picture is older than the game
+    if ((hit == PAUSE_NO || hit == PAUSE_YES) != (U8(game + 0x474) == 1)) return -1;        // the picture is older than the game
+    if (hit == PAUSE_MUSIC) { pause_music_row = 1; U8(game + 0x475) = PAUSE_VOLUME; return hit; }
+    pause_music_row = 0;
     if (hit >= PAUSE_NO) U8(game + 0x476) = hit == PAUSE_YES; else U8(game + 0x475) = hit;
     return hit;
 }
@@ -111,7 +114,7 @@ static int decide(int input, DWORD game, DWORD pig, DWORD state) {
     case PAUSE:
         if (input == MOUSE_LEFT) {
             int percent, hit = pause_choose(game, &percent);
-            if (hit == PAUSE_VOLUME || hit == PAUSE_EFFECTS) { dragging = hit; set_volume(hit, percent); return NOTHING; }
+            if (hit == PAUSE_VOLUME || hit == PAUSE_EFFECTS || hit == PAUSE_MUSIC) { dragging = hit; set_volume(hit, percent); return NOTHING; }
             if (hit == PAUSE_SPEECH) return SOUND && U8(SOUND + 0x18) ? LEFT : RIGHT;
             return hit < 0 ? NOTHING : FIRE;
         }
@@ -301,6 +304,31 @@ static void follow_sights(BOOL person, DWORD pig, DWORD state, int dx, int dy) {
     }
 }
 
+// The music's row of the pause menu, worked with the direction keys as the others are. key: the player's keys. Up and
+// down pass between it and its neighbours, left and right change it; the game sees none of that.
+static void music_row(DWORD game, BYTE *keys, const volatile WORD *key) {
+    static const int way[4] = { FORWARD, BACK, LEFT, RIGHT };
+    static BOOL before[4], kept[4];         // kept: taken from the game until it is released
+    BOOL down[4], went[4];
+    for (int i = 0; i < 4; i++) {
+        down[i] = key[way[i]] < 256 && (keys[key[way[i]]] & 0x80);
+        went[i] = down[i] && !before[i]; before[i] = down[i];
+        if (!down[i]) kept[i] = FALSE;
+    }
+    int row = U8(game + 0x475);
+    if (pause_music_row && row != PAUSE_VOLUME) pause_music_row = 0;
+    if (!pause_music_row) {
+        if (went[1] && row == PAUSE_VOLUME) { pause_music_row = 1; kept[1] = TRUE; }
+        else if (went[0] && row == PAUSE_EFFECTS) { pause_music_row = 1; U8(game + 0x475) = PAUSE_VOLUME; kept[0] = TRUE; }
+    } else {
+        if (went[0]) { pause_music_row = 0; kept[0] = TRUE; }
+        else if (went[1]) { pause_music_row = 0; U8(game + 0x475) = PAUSE_EFFECTS; kept[1] = TRUE; }
+        else if (went[2] || went[3]) change_setting(SIZE_MUSIC, setting(SIZE_MUSIC) / 5 * 5 + (went[3] ? 5 : -5));
+        for (int i = 0; i < 4; i++) if (down[i]) kept[i] = TRUE;
+    }
+    for (int i = 0; i < 4; i++) if (kept[i] && down[i]) keys[key[way[i]]] = 0;
+}
+
 static BYTE __cdecl keys_read(BYTE *keys) {
     static const BYTE moves[][2] = { { DIK_W, FORWARD }, { DIK_S, BACK }, { DIK_A, LEFT }, { DIK_D, RIGHT } };
     static int doing[INPUTS] = { NOTHING, NOTHING, NOTHING, NOTHING }; static BOOL down[INPUTS]; static DWORD last_state; static POINT last;
@@ -326,6 +354,8 @@ static BYTE __cdecl keys_read(BYTE *keys) {
     }
     DWORD pig = U32(player + 0x10);
     follow_sights(TRUE, pig, state, dx, dy);
+    // Shift as pressed, read before the keys of the game are put in below: one of them may be Shift (Space jumped and sprinted)
+    BOOL shift = (keys[DIK_LSHIFT] | keys[DIK_RSHIFT]) & 0x80;
     BOOL alt = (keys[DIK_ALT] | keys[DIK_ALTGR]) & 0x80;
     BOOL walk[4];
     now[SPACE] = keys[DIK_SPACE] & 0x80; now[TAB] = !alt && (keys[DIK_TAB] & 0x80);
@@ -362,12 +392,14 @@ static BYTE __cdecl keys_read(BYTE *keys) {
     DWORD on = pig ? U32(pig + 0x2EC) : 0;
     BOOL on_foot = setting(SHOW_SPRINT) && pig && state == TURN_RUNS && U8(game + 0x320) != 1 && on <= 1 && !U32(pig + 0x170) && !U8(pig + 0x2FD);
     BOOL walks = (key[FORWARD] < 256 && (keys[key[FORWARD]] & 0x80)) || (key[BACK] < 256 && (keys[key[BACK]] & 0x80));
-    sprint_tick(game, pig, state == WAITING || state == GET_READY, on_foot, walks, (keys[DIK_LSHIFT] | keys[DIK_RSHIFT]) & 0x80);
+    sprint_tick(game, pig, state == WAITING || state == GET_READY, on_foot, walks, shift);
     BOOL think = keys[DIK_G] & 0x80, kick = keys[DIK_H] & 0x80, busy = FALSE;
     keys[DIK_G] = keys[DIK_H] = 0;
     for (int i = FORWARD; i <= LOOK; i++) if (key[i] < 256 && (keys[key[i]] & 0x80)) busy = TRUE;
     emote(pig, state, think, kick, busy);
     if (!loose) turn_with_mouse(game, player, pig, state, dx, dy);
+    if (state == PAUSE && pause_shown() && U8(game + 0x474) != 1) music_row(game, keys, key);
+    else if (state != PAUSE) pause_music_row = 0;
     return ok;
 }
 

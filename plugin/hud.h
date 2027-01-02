@@ -13,13 +13,16 @@ BOOL inventory_middle(POINT *p);                                // of the chosen
 void start_pause(HMODULE self);                                 // pause menu
 void fix_texts(void);
 BOOL pause_shown(void);
-enum { PAUSE_GO_ON, PAUSE_VOLUME, PAUSE_EFFECTS, PAUSE_SPEECH, PAUSE_QUIT, PAUSE_NO, PAUSE_YES };
+enum { PAUSE_GO_ON, PAUSE_VOLUME, PAUSE_EFFECTS, PAUSE_SPEECH, PAUSE_QUIT, PAUSE_NO, PAUSE_YES, PAUSE_MUSIC };
+// The music's slider is the mod's own, between the master volume and the effects: the game does not know it. While it is
+// chosen, the game's own choice rests on the master volume and controls.c keeps the direction keys from it.
+extern volatile int pause_music_row;
 int pause_hit(POINT p, int *percent);                           // one of these at this point of the screen, or -1; percent: on a volume
 void start_gauges(HMODULE self, int which);                      // sum of 1 weapon and aim, 2 power, 4 time
 void start_controls(HMODULE self, int percent);                 // keyboard and mouse
 int hud_scale(void);                                            // 50 to 150
 // settings.c: sizes in percent, then what is shown (0 or 1)
-enum { SIZE_HUD, SIZE_MAP, SIZE_FPS, SIZE_BAR, SHOW_HUD, SHOW_MAP, SHOW_FPS, SHOW_BAR, WARN_TIME, SHOW_LAST, SHOW_SCOPE, SHOW_SPRINT, SETTINGS_COUNT };
+enum { SIZE_HUD, SIZE_MAP, SIZE_FPS, SIZE_BAR, SHOW_HUD, SHOW_MAP, SHOW_FPS, SHOW_BAR, WARN_TIME, SHOW_LAST, SHOW_SCOPE, SHOW_SPRINT, SIZE_MUSIC, SETTINGS_COUNT };
 void load_settings(HMODULE self);
 int setting(int which);
 void change_setting(int which, int to);                         // and saves it
@@ -33,6 +36,7 @@ void start_music(void);                                         // the team's tu
 void sprint_tick(DWORD game, DWORD pig, BOOL fresh_turn, BOOL may, BOOL walking, BOOL shift);
 void start_sprint(HMODULE self);
 BOOL map_place(LONG *top);      // map.c: the upper edge of the map's window on the screen, FALSE while it is not shown
+void volume_tick(void);                                         // once per tick, in the game's thread
 void music_tick(const BYTE *keys);                                // once per tick, in the game's thread
 
 BOOL controls_on(void);

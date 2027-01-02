@@ -4,6 +4,7 @@
 #include "skin.h"
 #include "sheet.h"
 #include "model.h"
+#include "water.h"
 #include "live.h"
 #include "crates.h"
 
@@ -47,7 +48,7 @@ static void tell_figure(DWORD mesh, BOOL modern) {
     wsprintfA(text, "Neuer Look: Figur mit %u Punkten %s", points, modern ? "ersetzt" : "bleibt die des Spiels");
     note(text);
 }
-static void __cdecl draw_figure(DWORD mesh, DWORD flags) {
+static void draw_figure(DWORD mesh, DWORD flags) {
     DWORD page = flags >> 8 & 15, ours = mesh, face, body;
     if (!live_module) crates_look(renderer_base);       // else the loaded file does it
     if (live_check())                                   // new pigs while the game runs: their pictures too
@@ -70,16 +71,22 @@ static void __cdecl draw_figure(DWORD mesh, DWORD flags) {
     if (ours != mesh) { sheet_smooth(renderer_base, FALSE); model_drawn(mesh, ours); }
     static BOOL told; if (page && !told && ours != mesh) { told = TRUE; note("Sturmkeiler: mit eigener Figur gezeichnet"); }
 }
+// the game's call comes here with all registers kept, so that water.c can see whom the callers are drawing
+static void __attribute__((used)) __cdecl figure_called(const DWORD *stack) {      // 8 registers, the return, mesh, flags
+    water_draw(renderer_base, stack, draw_figure, stack[9], stack[10]);
+}
+extern void draw_thunk(void);
+__asm__("_draw_thunk: pushal\n pushl %esp\n call _figure_called\n addl $4, %esp\n popal\n ret\n");
 static void hook_draw(BYTE *d) {
     BYTE *call = d + DRAW_CALL; DWORD old, target = (DWORD)(call + 5) + *(DWORD *)(call + 1);
-    if (call[0] == 0xE8 && target == (DWORD)draw_figure) return;
+    if (call[0] == 0xE8 && target == (DWORD)draw_thunk) return;
     BOOL known = call[0] == 0xE8 && target == (DWORD)(d + DRAW);
     if (!known || !VirtualProtect(call, 5, PAGE_EXECUTE_READWRITE, &old)) {
         static BOOL told; if (!told) { told = TRUE; note("Sturmkeiler: unerwarteter Code, keine eigenen Teile"); }
         return;
     }
     renderer_base = d;
-    *(DWORD *)(call + 1) = (DWORD)draw_figure - (DWORD)(call + 5);
+    *(DWORD *)(call + 1) = (DWORD)draw_thunk - (DWORD)(call + 5);
     VirtualProtect(call, 5, old, &old);
     FlushInstructionCache(GetCurrentProcess(), call, 5);
 }
@@ -129,6 +136,7 @@ static BOOL modern_wanted(void) {
     return wanted;
 }
 void modern_give(DWORD pig) {
+    if (water_wanted()) { water_pig(pig); renderer_ready(); }
     DWORD figure = U32(pig + 0x64), page;               // the figure keeps the team's page: draw_figure turns it
     if (modern_wanted() && figure && (page = U32(figure + 0x350)) < 16) own_page(page, team_file[page], how, TRUE);
 }

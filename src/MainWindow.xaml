@@ -227,6 +227,7 @@
               <CheckBox x:Name="ClockBox" Content="{l:T 'Neue Zeitanzeige (unten rechts)', 'New turn timer (bottom right)'}" Click="Clock_Click"/>
               <CheckBox x:Name="TimeWarnBox" Content="{l:T 'Zeitwarnung in den letzten 5 Sekunden (mit neuer Zeitanzeige)', 'Time warning in the last 5 seconds (with the new turn timer)'}" Click="TimeWarn_Click" Margin="22,0,0,0"/>
               <CheckBox x:Name="LastShotBox" Content="{l:T 'Letzten Schuss an Kraft- und Zielanzeige markieren', 'Mark the last shot on power bar and aim display'}" Click="LastShot_Click" Margin="22,0,0,0"/>
+              <CheckBox x:Name="WaterBox" Content="{l:T 'Neues Wasser, Schweine schwimmen darin (wie auf der PSX)', 'New water with the pigs swimming in it (as on the PlayStation)'}" Click="Water_Click"/>
               <CheckBox x:Name="ScopeBox" Content="{l:T 'Neues Visier in der Zielansicht', 'New sights in the aiming view'}" Click="Scope_Click"/>
               <CheckBox x:Name="FpsShowBox" Content="{l:T 'FPS-Anzeige oben links', 'FPS counter top left'}" Click="FpsShow_Click"/>
               <CheckBox x:Name="MapBox" Content="{l:T 'Neue Karte (unten links)', 'New map (bottom left)'}" Click="Map_Click"/>

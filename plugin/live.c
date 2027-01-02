@@ -4,7 +4,13 @@
 
 BOOL (*live_figure)(DWORD, const BYTE *, DWORD *, DWORD *) = modern_figure;
 BOOL (*live_paint)(const BYTE *, const BYTE *, DWORD *, int, const char *) = modern_paint;
+float (*live_depth)(const char *, DWORD, DWORD) = water_depth;
 HMODULE live_module;
+int (*live_turn)(void *, int, int, int, int, int) = music_turn;
+int (*live_after)(void *, int, int, int, int, int) = music_after;
+void (*live_step)(const BYTE *) = music_step;
+void (*live_water)(DWORD *, DWORD *, DWORD, WATER_SPAN *) = water_look;
+static void (*quiet)(void) = music_quiet;
 
 static char folder[MAX_PATH];
 static HMODULE before;              // the one before the current: kept until the next, the renderer may still draw from it
@@ -44,6 +50,19 @@ BOOL live_check(void) {
     live_module = made; current_free = (void (*)(void))GetProcAddress(made, "fc_free");
     live_figure = (BOOL (*)(DWORD, const BYTE *, DWORD *, DWORD *))figure;
     live_paint = (BOOL (*)(const BYTE *, const BYTE *, DWORD *, int, const char *))paint;
+    void *depth = (void *)GetProcAddress(made, "fc_depth");
+    live_depth = depth ? (float (*)(const char *, DWORD, DWORD))depth : water_depth;
+    void *look = (void *)GetProcAddress(made, "fc_water");
+    live_water = look ? (void (*)(DWORD *, DWORD *, DWORD, WATER_SPAN *))look : water_look;
+    void *turn = (void *)GetProcAddress(made, "fc_turn"), *after = (void *)GetProcAddress(made, "fc_after"),
+         *step = (void *)GetProcAddress(made, "fc_step"), *hush = (void *)GetProcAddress(made, "fc_quiet");
+    if (turn && after && step && hush) {
+        quiet();                                    // a piece the old copy plays would not be stopped any more
+        live_turn = (int (*)(void *, int, int, int, int, int))turn;
+        live_after = (int (*)(void *, int, int, int, int, int))after;
+        live_step = (void (*)(const BYTE *))step;
+        quiet = (void (*)(void))hush;
+    }
     wsprintfA(text, "Live: neue Schweine geladen (Stand %u)", stamp()); note(text);
     return TRUE;
 }
